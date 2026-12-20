@@ -2,6 +2,7 @@ import type { Frame } from "./buffer";
 import type { SwingEvents } from "./detect";
 import type { Landmarks } from "./pose";
 import type { PlaneResult, SwingSetup } from "./analysis/plane";
+import type { BodyResult } from "./analysis/body";
 
 export interface SwingMeta {
   id: string;
@@ -12,6 +13,7 @@ export interface SwingMeta {
   /** Missing on swings saved before plane analysis existed. */
   setup?: SwingSetup;
   plane?: PlaneResult | null;
+  body?: BodyResult | null;
   thumb: Blob;
 }
 
@@ -72,6 +74,7 @@ export async function saveSwing(
   events: SwingEvents | null,
   setup: SwingSetup,
   plane: PlaneResult | null,
+  body: BodyResult | null,
 ): Promise<SwingMeta> {
   const encoded: ClipRecord["frames"] = [];
   for (const f of frames) {
@@ -91,6 +94,7 @@ export async function saveSwing(
     events,
     setup,
     plane,
+    body,
     thumb: await toJpeg(thumbFrame.bitmap, 200, 0.7),
   };
 

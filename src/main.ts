@@ -6,6 +6,7 @@ import { FrameGrabber, RingBuffer } from "./buffer";
 import { SwingDetector, tempo, type DetectorState, type SwingEvents } from "./detect";
 import { deleteSwing, loadSwing, requestPersistence, saveSwing, type SwingMeta } from "./storage";
 import { analyzePlane, PATH_SPOKEN, VERDICT_SPOKEN, type Club, type Handed, type Pt, type SwingSetup, type View } from "./analysis/plane";
+import { analyzeBody, FLAG_LABEL, type BodyFlag, type BodyResult } from "./analysis/body";
 import { drawSetupLine, drawSkeleton } from "./ui/overlay";
 import { Replay } from "./ui/replay";
 import { renderHistory } from "./ui/history";
@@ -45,6 +46,9 @@ let lastTs = 0;
 let audio: AudioContext | null = null;
 /** Ball position for this session (normalized image coords), tapped once on the live view. */
 let ball: Pt | null = null;
+/** Every analyzed swing this session, for the summary shown after End. */
+const sessionResults: { plane: ReturnType<typeof analyzePlane>; body: BodyResult | null; tempo: number | null }[] = [];
+
 /** This session's path results, for the live tally. */
 const tally = { inToOut: 0, total: 0 };
 const tallyEl = $<HTMLSpanElement>("tally");
@@ -104,6 +108,8 @@ async function startSession() {
     requestPersistence();
     ball = null; // the phone may have moved since the last session
     tally.inToOut = tally.total = 0;
+    sessionResults.length = 0;
+    $("sessionSummary").hidden = true;
     renderTally();
     ballBtn.hidden = currentSetup().view !== "dtl";
     await wakeLock.enable();
@@ -129,8 +135,47 @@ function describeError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Session recap on the start screen: counts plus the most common body issues. */
+function renderSummary() {
+  const el = $("sessionSummary");
+  const n = sessionResults.length;
+  if (!n) {
+    el.hidden = true;
+    return;
+  }
+  const count = (pred: (r: (typeof sessionResults)[number]) => boolean) => sessionResults.filter(pred).length;
+  const tempos = sessionResults.map((r) => r.tempo).filter((t): t is number => t !== null);
+  const flagCounts = new Map<BodyFlag, number>();
+  for (const r of sessionResults) for (const f of r.body?.flags ?? []) flagCounts.set(f, (flagCounts.get(f) ?? 0) + 1);
+  const top = [...flagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
+
+  const rows: [string, string][] = [["Swings", String(n)]];
+  const withPath = count((r) => !!r.plane?.path);
+  if (withPath) {
+    rows.push(["In-to-out", `${count((r) => r.plane?.path === "inToOut")} / ${withPath}`]);
+    rows.push(["Out-to-in", `${count((r) => r.plane?.path === "outToIn")} / ${withPath}`]);
+    rows.push(["On plane", `${count((r) => r.plane?.verdict === "on")} / ${withPath}`]);
+  }
+  if (tempos.length) rows.push(["Avg tempo", `${(tempos.reduce((a, b) => a + b, 0) / tempos.length).toFixed(1)} : 1`]);
+  for (const [flag, c] of top) rows.push([FLAG_LABEL[flag], `${c} / ${n}`]);
+
+  const title = document.createElement("h2");
+  title.textContent = "Last session";
+  const dl = document.createElement("dl");
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    dd.textContent = v;
+    dl.append(dt, dd);
+  }
+  el.replaceChildren(title, dl);
+  el.hidden = false;
+}
+
 async function endSession() {
   running = false;
+  renderSummary();
   clearAdvance();
   buffer.clear();
   replay.close();
@@ -281,21 +326,25 @@ function capture(events: SwingEvents | null) {
   beep(660, 0.08);
 
   const setup = currentSetup();
-  const plane = events ? analyzePlane(frames, events, setup, liveCanvas.width / liveCanvas.height) : null;
+  const aspect = liveCanvas.width / liveCanvas.height;
+  const plane = events ? analyzePlane(frames, events, setup, aspect) : null;
+  const body = events ? analyzeBody(frames, events, setup, aspect) : null;
   if (plane?.path) {
     tally.total++;
     if (plane.path === "inToOut") tally.inToOut++;
     renderTally();
   }
   const r = events && tempo(events);
+  if (events) sessionResults.push({ plane, body, tempo: r });
   const spoken = [
     plane ? VERDICT_SPOKEN[plane.verdict] : "",
     plane?.path ? PATH_SPOKEN[plane.path] : "",
+    body?.flags.includes("earlyExt") ? "Early extension." : "",
     r ? `Tempo ${r.toFixed(1)} to 1.` : "",
   ].join(" ").trim();
   if (spoken) speak(spoken);
 
-  const save = saveSwing(frames, events, setup, plane);
+  const save = saveSwing(frames, events, setup, plane, body);
   replaySwingId = save.then((m) => m.id).catch((err) => {
     console.error("Save failed", err);
     showBanner("Couldn't save this swing (storage full?)");
@@ -306,7 +355,7 @@ function capture(events: SwingEvents | null) {
   doneBtn.textContent = "Next shot";
   resetDeleteBtn();
   show("replay");
-  replay.open(frames, events, { setup, plane, loop: true, expandCard: true, pendingSave: save.catch(() => {}) });
+  replay.open(frames, events, { setup, plane, body, loop: true, expandCard: true, pendingSave: save.catch(() => {}) });
   startAdvance();
 }
 
@@ -406,7 +455,7 @@ async function openSaved(index: number) {
   doneBtn.textContent = "Back";
   resetDeleteBtn();
   show("replay");
-  replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane });
+  replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane, body: meta.body });
   flashBanner(`Swing ${index + 1} of ${savedList.length}${savedList.length > 1 ? " · swipe for more" : ""}`);
 }
 

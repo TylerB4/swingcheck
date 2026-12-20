@@ -3,6 +3,7 @@ import { tempo, type SwingEvents } from "../detect";
 import { nearestFrame } from "../storage";
 import { PATH_LABEL, planeAdvice, VERDICT_LABEL, type PlaneResult, type SwingSetup } from "../analysis/plane";
 import { handPath, type Pt } from "../analysis/handpath";
+import { bodyAdvice, bodyChecks, type BodyResult } from "../analysis/body";
 import { drawPlane, drawSkeleton } from "./overlay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,6 +13,7 @@ type Jump = "address" | "top" | "impact" | "finish";
 export interface ReplayOptions {
   setup?: SwingSetup;
   plane?: PlaneResult | null;
+  body?: BodyResult | null;
   loop?: boolean;
   /** Show the verdict card full-size first, then shrink it so the replay is visible. */
   expandCard?: boolean;
@@ -36,6 +38,8 @@ export class Replay {
   private cardHint = $<HTMLSpanElement>("cardHint");
   private cardTimer = 0;
   private pathEl = $<HTMLSpanElement>("swingPath");
+  private checksEl = $<HTMLDivElement>("checks");
+  private body: BodyResult | null = null;
   private jumps = $<HTMLDivElement>("jumps");
 
   private frames: Frame[] = [];
@@ -89,6 +93,7 @@ export class Replay {
     this.frames = frames;
     this.events = events;
     this.plane = opts.plane ?? null;
+    this.body = opts.body ?? null;
     this.hands = this.plane ? handPath(frames) : [];
     this.loop = opts.loop ?? false;
     this.pendingSave = opts.pendingSave ?? Promise.resolve();
@@ -126,10 +131,12 @@ export class Replay {
   }
 
   private renderVerdict(setup?: SwingSetup) {
+    this.renderChecks();
+    const bodyTips = this.body ? bodyAdvice(this.body, setup?.handed).slice(0, 2) : [];
     if (this.plane) {
       this.verdictEl.textContent = VERDICT_LABEL[this.plane.verdict];
       this.verdictEl.dataset.verdict = this.plane.verdict;
-      this.setTips(planeAdvice(this.plane, setup?.handed));
+      this.setTips([...planeAdvice(this.plane, setup?.handed), ...bodyTips]);
       this.pathEl.textContent = this.plane.path ? PATH_LABEL[this.plane.path] : "";
       this.pathEl.dataset.path = this.plane.path ?? "";
       return;
@@ -140,7 +147,19 @@ export class Replay {
     if (!this.events) this.setTips(["Manual capture: no swing analysis."]);
     else if (setup?.view === "faceon") this.setTips(["Plane check needs the down-the-line view."]);
     else if (setup && !setup.ball) this.setTips(["Tap the ball on the live screen to get plane feedback."]);
-    else this.setTips([]);
+    else this.setTips(bodyTips);
+  }
+
+  private renderChecks() {
+    const checks = this.body ? bodyChecks(this.body) : [];
+    this.checksEl.replaceChildren(
+      ...checks.map((c) => {
+        const chip = document.createElement("span");
+        chip.className = `check ${c.ok ? "ok" : "bad"}`;
+        chip.textContent = `${c.label} ${c.ok ? "✓" : "✗"}`;
+        return chip;
+      }),
+    );
   }
 
   private setTips(tips: string[]) {

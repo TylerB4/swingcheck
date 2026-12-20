@@ -260,3 +260,16 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
 
 /* Countdown banner sits above the replay controls so it doesn't cover the card. */
 #advanceBanner { top: auto; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 11rem); }
+
+.checks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.checks:empty { display: none; }
+.check { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: rgba(255, 255, 255, 0.08); }
+.check.ok { color: var(--accent); }
+.check.bad { color: var(--danger); background: rgba(248, 113, 113, 0.14); }
+.analysis-card.expanded .check { font-size: 1rem; padding: 0.25rem 0.75rem; }
+
+.summary { width: min(100%, 22rem); padding: 1rem 1.2rem; border-radius: 14px; background: #18301f; text-align: left; }
+.summary h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+.summary dl { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0; }
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
