@@ -3,11 +3,13 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { FpsMeter, startCamera, stopCamera, WakeLock } from "./camera";
 import { createPoseLandmarker, type Landmarks, type PoseModel } from "./pose";
 import { FrameGrabber, RingBuffer } from "./buffer";
-import { SwingDetector, type DetectorState, type SwingEvents } from "./detect";
+import { SwingDetector, tempo, type DetectorState, type SwingEvents } from "./detect";
 import { deleteSwing, loadSwing, requestPersistence, saveSwing } from "./storage";
-import { drawSkeleton } from "./ui/overlay";
+import { analyzePlane, VERDICT_SPOKEN, type Club, type Handed, type Pt, type SwingSetup, type View } from "./analysis/plane";
+import { drawSetupLine, drawSkeleton } from "./ui/overlay";
 import { Replay } from "./ui/replay";
 import { renderHistory } from "./ui/history";
+import { restoreSettings, watchSettings } from "./ui/settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -23,6 +25,8 @@ const fpsEl = $<HTMLSpanElement>("fps");
 const armStateEl = $<HTMLDivElement>("armState");
 const banner = $<HTMLDivElement>("advanceBanner");
 const doneBtn = $<HTMLButtonElement>("doneBtn");
+const ballBtn = $<HTMLButtonElement>("ballBtn");
+const voiceToggle = $<HTMLInputElement>("voice");
 
 const wakeLock = new WakeLock();
 const fpsMeter = new FpsMeter();
@@ -39,6 +43,19 @@ let running = false;
 let lastVideoTime = -1;
 let lastTs = 0;
 let audio: AudioContext | null = null;
+/** Ball position for this session (normalized image coords), tapped once on the live view. */
+let ball: Pt | null = null;
+
+function currentSetup(): SwingSetup {
+  return {
+    view: $<HTMLSelectElement>("view").value as View,
+    club: $<HTMLSelectElement>("club").value as Club,
+    handed: $<HTMLSelectElement>("handed").value as Handed,
+    ball,
+  };
+}
+
+const needsBall = () => currentSetup().view === "dtl" && !ball;
 
 /** What the replay screen is showing: a fresh capture, or a swing opened from history. */
 let replayMode: "result" | "saved" = "result";
@@ -63,6 +80,7 @@ async function startSession() {
     setStatus("Starting camera…");
     audio ??= new AudioContext();
     void audio.resume();
+    primeSpeech();
     stream = await startCamera(video);
 
     const model = modelSelect.value as PoseModel;
@@ -77,6 +95,8 @@ async function startSession() {
     liveCanvas.height = video.videoHeight;
     detector.setAspect(video.videoWidth / video.videoHeight);
     requestPersistence();
+    ball = null; // the phone may have moved since the last session
+    ballBtn.hidden = currentSetup().view !== "dtl";
     await wakeLock.enable();
     setStatus("");
     show("live");
@@ -146,6 +166,7 @@ function onFrame() {
     const { width: w, height: h } = liveCanvas;
     liveCtx.drawImage(video, 0, 0, w, h);
     if (landmarks) drawSkeleton(liveCtx, landmarks, w, h);
+    if (ball) drawSetupLine(liveCtx, ball, detector.state === "address" ? landmarks : null, w, h);
 
     fpsMeter.tick(now);
     fpsEl.textContent = `${fpsMeter.fps} fps · ${delegate}`;
@@ -173,8 +194,50 @@ const ARM_TEXT: Record<DetectorState, string> = {
 };
 
 function renderArmState(state: DetectorState) {
+  if (needsBall() && state === "idle") {
+    armStateEl.textContent = "Tap the ball on screen";
+    armStateEl.dataset.state = "ball";
+    return;
+  }
   armStateEl.textContent = ARM_TEXT[state];
   armStateEl.dataset.state = state;
+}
+
+/** Maps a tap to normalized video coords, accounting for object-fit: contain letterboxing. */
+function tapToVideo(e: PointerEvent): Pt | null {
+  const r = liveCanvas.getBoundingClientRect();
+  const scale = Math.min(r.width / liveCanvas.width, r.height / liveCanvas.height);
+  const cw = liveCanvas.width * scale;
+  const ch = liveCanvas.height * scale;
+  const x = (e.clientX - (r.left + (r.width - cw) / 2)) / cw;
+  const y = (e.clientY - (r.top + (r.height - ch) / 2)) / ch;
+  return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
+}
+
+liveCanvas.addEventListener("pointerdown", (e) => {
+  if (!needsBall()) return;
+  const p = tapToVideo(e);
+  if (!p) return;
+  ball = p;
+  beep(1200, 0.06);
+  renderArmState(detector.state);
+});
+
+ballBtn.addEventListener("click", () => {
+  ball = null;
+  renderArmState(detector.state);
+});
+
+function primeSpeech() {
+  // iOS only allows speech after it has been started from a tap once.
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+}
+
+function speak(text: string) {
+  if (!voiceToggle.checked || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
 
 detector.onStateChange = (state) => {
@@ -208,7 +271,13 @@ function capture(events: SwingEvents | null) {
   running = false;
   beep(660, 0.08);
 
-  const save = saveSwing(frames, events);
+  const setup = currentSetup();
+  const plane = events ? analyzePlane(frames, events, setup, liveCanvas.width / liveCanvas.height) : null;
+  const r = events && tempo(events);
+  const spoken = [plane ? VERDICT_SPOKEN[plane.verdict] : "", r ? `Tempo ${r.toFixed(1)} to 1.` : ""].join(" ").trim();
+  if (spoken) speak(spoken);
+
+  const save = saveSwing(frames, events, setup, plane);
   replaySwingId = save.then((m) => m.id).catch((err) => {
     console.error("Save failed", err);
     showBanner("Couldn't save this swing (storage full?)");
@@ -218,7 +287,7 @@ function capture(events: SwingEvents | null) {
   replayMode = "result";
   doneBtn.textContent = "Next shot";
   show("replay");
-  replay.open(frames, events, { loop: true, pendingSave: save.catch(() => {}) });
+  replay.open(frames, events, { setup, plane, loop: true, pendingSave: save.catch(() => {}) });
   startAdvance();
 }
 
@@ -276,11 +345,14 @@ async function openHistory() {
     replaySwingId = Promise.resolve(meta.id);
     doneBtn.textContent = "Back";
     show("replay");
-    replay.open(frames, meta.events);
+    replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane });
   });
 }
 
 // ---------- Wiring ----------
+
+restoreSettings();
+watchSettings();
 
 startBtn.addEventListener("click", () => void startSession());
 $("captureBtn").addEventListener("click", () => capture(null));

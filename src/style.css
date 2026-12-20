@@ -137,8 +137,18 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
   background: rgba(0, 0, 0, 0.6);
   white-space: nowrap;
 }
-.stats { display: flex; flex-direction: column; }
-.headline { font-size: 1.4rem; font-weight: 700; }
+.stats { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.headline { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.01em; }
+.headline[data-verdict="on"] { color: var(--accent); }
+.headline[data-verdict="steep"] { color: var(--danger); }
+.headline[data-verdict="flat"] { color: #fbbf24; }
+.advice { margin: 0; max-width: 36rem; font-size: 0.9rem; color: var(--fg); text-shadow: 0 1px 2px #000; }
+.advice:empty { display: none; }
+.muted { color: var(--muted); }
+.hud.top { align-items: flex-start; }
+.toggles { display: flex; flex-direction: column; gap: 0.3rem; flex-shrink: 0; }
+.field.check { flex-direction: row; align-items: center; gap: 0.5rem; }
+.settings .fields { margin-top: 0.75rem; }
 .chip {
   padding: 0.35rem 0.8rem;
   border-radius: 999px;
@@ -170,4 +180,14 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
   text-align: left;
   font-size: 0.85rem;
 }
+.history-item span[data-verdict="on"] { color: var(--accent); }
+.history-item span[data-verdict="steep"] { color: var(--danger); }
+.history-item span[data-verdict="flat"] { color: #fbbf24; }
 .history-item img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }
+
+/* Let taps fall through the HUD gradients to the canvas (ball tap); controls stay clickable. */
+.hud, .arm-state, .banner { pointer-events: none; }
+.hud > *, .hud .row > * { pointer-events: auto; }
+.hud .row, .hud .stats { pointer-events: none; }
+.arm-state[data-state="ball"] { border-color: #fff; color: #fff; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }

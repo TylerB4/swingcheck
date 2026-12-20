@@ -1,5 +1,6 @@
 import { tempo } from "../detect";
 import { listSwings, type SwingMeta } from "../storage";
+import { CLUB_LABEL, VERDICT_LABEL } from "../analysis/plane";
 
 const list = document.getElementById("historyList") as HTMLDivElement;
 const empty = document.getElementById("historyEmpty") as HTMLParagraphElement;
@@ -24,7 +25,12 @@ export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
     const label = document.createElement("span");
     const when = new Date(s.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const r = s.events && tempo(s.events);
-    label.textContent = r ? `${when} · ${r.toFixed(1)}:1` : when;
+    const parts = [when];
+    if (s.setup) parts.push(CLUB_LABEL[s.setup.club]);
+    if (s.plane) parts.push(VERDICT_LABEL[s.plane.verdict]);
+    if (r) parts.push(`${r.toFixed(1)}:1`);
+    label.textContent = parts.join(" · ");
+    if (s.plane) label.dataset.verdict = s.plane.verdict;
     item.append(img, label);
     item.addEventListener("click", () => onOpen(s));
     list.append(item);

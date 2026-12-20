@@ -1,6 +1,7 @@
 import type { Frame } from "./buffer";
 import type { SwingEvents } from "./detect";
 import type { Landmarks } from "./pose";
+import type { PlaneResult, SwingSetup } from "./analysis/plane";
 
 export interface SwingMeta {
   id: string;
@@ -8,6 +9,9 @@ export interface SwingMeta {
   frameCount: number;
   durationMs: number;
   events: SwingEvents | null;
+  /** Missing on swings saved before plane analysis existed. */
+  setup?: SwingSetup;
+  plane?: PlaneResult | null;
   thumb: Blob;
 }
 
@@ -63,7 +67,12 @@ function toJpeg(bitmap: ImageBitmap, maxSide = Math.max(bitmap.width, bitmap.hei
 }
 
 /** Encodes the clip as JPEGs and stores it. The caller keeps ownership of the bitmaps. */
-export async function saveSwing(frames: Frame[], events: SwingEvents | null): Promise<SwingMeta> {
+export async function saveSwing(
+  frames: Frame[],
+  events: SwingEvents | null,
+  setup: SwingSetup,
+  plane: PlaneResult | null,
+): Promise<SwingMeta> {
   const encoded: ClipRecord["frames"] = [];
   for (const f of frames) {
     encoded.push({
@@ -80,6 +89,8 @@ export async function saveSwing(frames: Frame[], events: SwingEvents | null): Pr
     frameCount: frames.length,
     durationMs: frames[frames.length - 1].t - frames[0].t,
     events,
+    setup,
+    plane,
     thumb: await toJpeg(thumbFrame.bitmap, 200, 0.7),
   };
 

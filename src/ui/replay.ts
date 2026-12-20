@@ -1,11 +1,20 @@
 import type { Frame } from "../buffer";
 import { tempo, type SwingEvents } from "../detect";
 import { nearestFrame } from "../storage";
-import { drawSkeleton } from "./overlay";
+import { planeAdvice, VERDICT_LABEL, type PlaneResult, type SwingSetup } from "../analysis/plane";
+import { drawPlane, drawSkeleton } from "./overlay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type Jump = "address" | "top" | "impact" | "finish";
+
+export interface ReplayOptions {
+  setup?: SwingSetup;
+  plane?: PlaneResult | null;
+  loop?: boolean;
+  /** Bitmaps can't be freed until a pending save has finished encoding them. */
+  pendingSave?: Promise<unknown>;
+}
 
 /** Frame-by-frame replay of a clip. Owns the clip's bitmaps until closed. */
 export class Replay {
@@ -15,24 +24,26 @@ export class Replay {
   private playBtn = $<HTMLButtonElement>("playBtn");
   private speed = $<HTMLSelectElement>("speed");
   private skelToggle = $<HTMLInputElement>("skelToggle");
+  private planeToggle = $<HTMLInputElement>("planeToggle");
   private frameInfo = $<HTMLSpanElement>("frameInfo");
   private tempoEl = $<HTMLSpanElement>("tempo");
+  private verdictEl = $<HTMLSpanElement>("verdict");
+  private adviceEl = $<HTMLParagraphElement>("advice");
   private jumps = $<HTMLDivElement>("jumps");
 
   private frames: Frame[] = [];
   private events: SwingEvents | null = null;
+  private plane: PlaneResult | null = null;
   private index = 0;
   private playing = false;
   private loop = false;
   private raf = 0;
-  /** Bitmaps can't be freed until a pending save has finished encoding them. */
   private pendingSave: Promise<unknown> = Promise.resolve();
 
   /** Called on any user interaction with the replay (used to cancel auto-advance). */
   onInteract?: () => void;
 
   constructor() {
-    const interact = () => this.onInteract?.();
     this.scrub.addEventListener("input", () => {
       this.pause();
       this.show(Number(this.scrub.value));
@@ -41,17 +52,19 @@ export class Replay {
     $("nextBtn").addEventListener("click", () => this.step(1));
     this.playBtn.addEventListener("click", () => (this.playing ? this.pause() : this.play()));
     this.skelToggle.addEventListener("change", () => this.show(this.index));
+    this.planeToggle.addEventListener("change", () => this.show(this.index));
     this.jumps.addEventListener("click", (e) => {
       const jump = (e.target as HTMLElement).dataset.jump as Jump | undefined;
       if (jump) this.jumpTo(jump);
     });
-    $("replay").addEventListener("pointerdown", interact);
+    $("replay").addEventListener("pointerdown", () => this.onInteract?.());
   }
 
-  open(frames: Frame[], events: SwingEvents | null, opts: { loop?: boolean; pendingSave?: Promise<unknown> } = {}) {
+  open(frames: Frame[], events: SwingEvents | null, opts: ReplayOptions = {}) {
     this.close();
     this.frames = frames;
     this.events = events;
+    this.plane = opts.plane ?? null;
     this.loop = opts.loop ?? false;
     this.pendingSave = opts.pendingSave ?? Promise.resolve();
 
@@ -61,7 +74,8 @@ export class Replay {
     this.scrub.max = String(frames.length - 1);
 
     const r = events && tempo(events);
-    this.tempoEl.textContent = r ? `Tempo ${r.toFixed(1)} : 1` : "";
+    this.tempoEl.textContent = r ? `Tempo ${r.toFixed(1)} : 1 ·` : "";
+    this.renderVerdict(opts.setup);
     for (const b of this.jumps.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       const needsEvents = b.dataset.jump === "top" || b.dataset.jump === "impact";
       b.disabled = needsEvents && !events;
@@ -76,6 +90,21 @@ export class Replay {
     const frames = this.frames;
     this.frames = [];
     void this.pendingSave.finally(() => frames.forEach((f) => f.bitmap.close()));
+  }
+
+  private renderVerdict(setup?: SwingSetup) {
+    if (this.plane) {
+      this.verdictEl.textContent = VERDICT_LABEL[this.plane.verdict];
+      this.verdictEl.dataset.verdict = this.plane.verdict;
+      this.adviceEl.textContent = planeAdvice(this.plane);
+      return;
+    }
+    delete this.verdictEl.dataset.verdict;
+    this.verdictEl.textContent = this.events ? "Swing captured" : "Clip";
+    if (!this.events) this.adviceEl.textContent = "Manual capture: no swing analysis.";
+    else if (setup?.view === "faceon") this.adviceEl.textContent = "Plane check needs the down-the-line view.";
+    else if (setup && !setup.ball) this.adviceEl.textContent = "Tap the ball on the live screen to get plane feedback.";
+    else this.adviceEl.textContent = "";
   }
 
   private jumpTo(jump: Jump) {
@@ -101,6 +130,7 @@ export class Replay {
     const { width: w, height: h } = this.canvas;
     this.ctx.drawImage(f.bitmap, 0, 0, w, h);
     if (this.skelToggle.checked && f.landmarks) drawSkeleton(this.ctx, f.landmarks, w, h);
+    if (this.planeToggle.checked && this.plane) drawPlane(this.ctx, this.plane, this.frames, i, this.events, w, h);
     const ms = Math.round(f.t - this.frames[0].t);
     this.frameInfo.textContent = `${i + 1}/${this.frames.length} · ${ms} ms`;
   }

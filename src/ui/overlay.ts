@@ -1,4 +1,92 @@
+import type { Frame } from "../buffer";
+import type { SwingEvents } from "../detect";
 import type { Landmarks } from "../pose";
+import { PlaneGeometry, type PlaneResult, type Pt } from "../analysis/plane";
+
+const SHAFT_COLOR = "rgba(250, 204, 21, 0.9)";
+const SHOULDER_COLOR = "rgba(96, 165, 250, 0.9)";
+
+/** Draws a line from the ball through `through`, extended past the frame edge. */
+function rayFromBall(ctx: CanvasRenderingContext2D, ball: Pt, through: Pt, w: number, h: number, color: string) {
+  const dx = (through.x - ball.x) * w;
+  const dy = (through.y - ball.y) * h;
+  const k = (Math.max(w, h) * 2) / Math.hypot(dx, dy || 1);
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(ball.x * w, ball.y * h);
+  ctx.lineTo(ball.x * w + dx * k, ball.y * h + dy * k);
+  ctx.stroke();
+}
+
+export function drawBall(ctx: CanvasRenderingContext2D, ball: Pt, w: number, h: number) {
+  const scale = Math.max(w, h) / 640;
+  ctx.save();
+  ctx.lineWidth = 2.5 * scale;
+  ctx.strokeStyle = "#fff";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.beginPath();
+  ctx.arc(ball.x * w, ball.y * h, 9 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Live setup aid: shaft line from the ball through the current hand position. */
+export function drawSetupLine(ctx: CanvasRenderingContext2D, ball: Pt, lm: Landmarks | null, w: number, h: number) {
+  drawBall(ctx, ball, w, h);
+  if (!lm) return;
+  ctx.save();
+  ctx.lineWidth = 2 * (Math.max(w, h) / 640);
+  ctx.setLineDash([10, 8]);
+  rayFromBall(ctx, ball, { x: (lm[15].x + lm[16].x) / 2, y: (lm[15].y + lm[16].y) / 2 }, w, h, SHAFT_COLOR);
+  ctx.restore();
+}
+
+/**
+ * Plane lines plus the hand path up to frame `upTo`. Backswing is drawn white;
+ * downswing is green on plane, red above the shoulder line, amber under the shaft line.
+ */
+export function drawPlane(
+  ctx: CanvasRenderingContext2D,
+  plane: PlaneResult,
+  frames: Frame[],
+  upTo: number,
+  events: SwingEvents | null,
+  w: number,
+  h: number,
+) {
+  const scale = Math.max(w, h) / 640;
+  const geo = new PlaneGeometry(plane, w / h);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 2.5 * scale;
+  rayFromBall(ctx, plane.ball, plane.addressHands, w, h, SHAFT_COLOR);
+  rayFromBall(ctx, plane.ball, plane.leadShoulder, w, h, SHOULDER_COLOR);
+  drawBall(ctx, plane.ball, w, h);
+
+  ctx.lineWidth = 4 * scale;
+  let prev: Pt | null = null;
+  for (let i = 0; i <= upTo && i < frames.length; i++) {
+    const lm = frames[i].landmarks;
+    if (!lm) continue;
+    const p = { x: (lm[15].x + lm[16].x) / 2, y: (lm[15].y + lm[16].y) / 2 };
+    if (prev) {
+      const downswing = events && frames[i].t > events.topT && frames[i].t <= events.impactT;
+      let color = "rgba(255, 255, 255, 0.75)";
+      if (downswing) {
+        const pos = geo.position(p);
+        color = pos > plane.over ? "#f87171" : pos < plane.under ? "#fbbf24" : "#4ade80";
+      }
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(prev.x * w, prev.y * h);
+      ctx.lineTo(p.x * w, p.y * h);
+      ctx.stroke();
+    }
+    prev = p;
+  }
+  ctx.restore();
+}
 
 // MediaPipe pose connections for the body (face points skipped except the nose).
 const CONNECTIONS: [number, number][] = [
