@@ -5,7 +5,7 @@ import { createPoseLandmarker, type Landmarks, type PoseModel } from "./pose";
 import { FrameGrabber, RingBuffer } from "./buffer";
 import { SwingDetector, tempo, type DetectorState, type SwingEvents } from "./detect";
 import { deleteSwing, loadSwing, requestPersistence, saveSwing } from "./storage";
-import { analyzePlane, VERDICT_SPOKEN, type Club, type Handed, type Pt, type SwingSetup, type View } from "./analysis/plane";
+import { analyzePlane, PATH_SPOKEN, VERDICT_SPOKEN, type Club, type Handed, type Pt, type SwingSetup, type View } from "./analysis/plane";
 import { drawSetupLine, drawSkeleton } from "./ui/overlay";
 import { Replay } from "./ui/replay";
 import { renderHistory } from "./ui/history";
@@ -45,6 +45,13 @@ let lastTs = 0;
 let audio: AudioContext | null = null;
 /** Ball position for this session (normalized image coords), tapped once on the live view. */
 let ball: Pt | null = null;
+/** This session's path results, for the live tally. */
+const tally = { inToOut: 0, total: 0 };
+const tallyEl = $<HTMLSpanElement>("tally");
+
+function renderTally() {
+  tallyEl.textContent = tally.total ? `In-to-out ${tally.inToOut}/${tally.total}` : "";
+}
 
 function currentSetup(): SwingSetup {
   return {
@@ -96,6 +103,8 @@ async function startSession() {
     detector.setAspect(video.videoWidth / video.videoHeight);
     requestPersistence();
     ball = null; // the phone may have moved since the last session
+    tally.inToOut = tally.total = 0;
+    renderTally();
     ballBtn.hidden = currentSetup().view !== "dtl";
     await wakeLock.enable();
     setStatus("");
@@ -273,8 +282,17 @@ function capture(events: SwingEvents | null) {
 
   const setup = currentSetup();
   const plane = events ? analyzePlane(frames, events, setup, liveCanvas.width / liveCanvas.height) : null;
+  if (plane?.path) {
+    tally.total++;
+    if (plane.path === "inToOut") tally.inToOut++;
+    renderTally();
+  }
   const r = events && tempo(events);
-  const spoken = [plane ? VERDICT_SPOKEN[plane.verdict] : "", r ? `Tempo ${r.toFixed(1)} to 1.` : ""].join(" ").trim();
+  const spoken = [
+    plane ? VERDICT_SPOKEN[plane.verdict] : "",
+    plane?.path ? PATH_SPOKEN[plane.path] : "",
+    r ? `Tempo ${r.toFixed(1)} to 1.` : "",
+  ].join(" ").trim();
   if (spoken) speak(spoken);
 
   const save = saveSwing(frames, events, setup, plane);

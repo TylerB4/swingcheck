@@ -1,7 +1,8 @@
 import type { Frame } from "../buffer";
 import { tempo, type SwingEvents } from "../detect";
 import { nearestFrame } from "../storage";
-import { planeAdvice, VERDICT_LABEL, type PlaneResult, type SwingSetup } from "../analysis/plane";
+import { PATH_LABEL, planeAdvice, VERDICT_LABEL, type PlaneResult, type SwingSetup } from "../analysis/plane";
+import { handPath, type Pt } from "../analysis/handpath";
 import { drawPlane, drawSkeleton } from "./overlay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,11 +30,13 @@ export class Replay {
   private tempoEl = $<HTMLSpanElement>("tempo");
   private verdictEl = $<HTMLSpanElement>("verdict");
   private adviceEl = $<HTMLParagraphElement>("advice");
+  private pathEl = $<HTMLSpanElement>("swingPath");
   private jumps = $<HTMLDivElement>("jumps");
 
   private frames: Frame[] = [];
   private events: SwingEvents | null = null;
   private plane: PlaneResult | null = null;
+  private hands: (Pt | null)[] = [];
   private index = 0;
   private playing = false;
   private loop = false;
@@ -65,6 +68,7 @@ export class Replay {
     this.frames = frames;
     this.events = events;
     this.plane = opts.plane ?? null;
+    this.hands = this.plane ? handPath(frames) : [];
     this.loop = opts.loop ?? false;
     this.pendingSave = opts.pendingSave ?? Promise.resolve();
 
@@ -96,10 +100,13 @@ export class Replay {
     if (this.plane) {
       this.verdictEl.textContent = VERDICT_LABEL[this.plane.verdict];
       this.verdictEl.dataset.verdict = this.plane.verdict;
-      this.adviceEl.textContent = planeAdvice(this.plane);
+      this.adviceEl.textContent = planeAdvice(this.plane, setup?.handed);
+      this.pathEl.textContent = this.plane.path ? PATH_LABEL[this.plane.path] : "";
+      this.pathEl.dataset.path = this.plane.path ?? "";
       return;
     }
     delete this.verdictEl.dataset.verdict;
+    this.pathEl.textContent = "";
     this.verdictEl.textContent = this.events ? "Swing captured" : "Clip";
     if (!this.events) this.adviceEl.textContent = "Manual capture: no swing analysis.";
     else if (setup?.view === "faceon") this.adviceEl.textContent = "Plane check needs the down-the-line view.";
@@ -130,7 +137,7 @@ export class Replay {
     const { width: w, height: h } = this.canvas;
     this.ctx.drawImage(f.bitmap, 0, 0, w, h);
     if (this.skelToggle.checked && f.landmarks) drawSkeleton(this.ctx, f.landmarks, w, h);
-    if (this.planeToggle.checked && this.plane) drawPlane(this.ctx, this.plane, this.frames, i, this.events, w, h);
+    if (this.planeToggle.checked && this.plane) drawPlane(this.ctx, this.plane, this.frames, this.hands, i, this.events, w, h);
     const ms = Math.round(f.t - this.frames[0].t);
     this.frameInfo.textContent = `${i + 1}/${this.frames.length} · ${ms} ms`;
   }

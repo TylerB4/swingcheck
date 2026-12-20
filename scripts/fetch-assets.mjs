@@ -10,7 +10,7 @@ for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm"]) {
 }
 
 mkdirSync("public/models", { recursive: true });
-for (const variant of ["lite", "full"]) {
+for (const variant of ["lite", "full", "heavy"]) {
   const dst = `public/models/pose_landmarker_${variant}.task`;
   if (existsSync(dst)) continue;
   const url = `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${variant}/float16/latest/pose_landmarker_${variant}.task`;

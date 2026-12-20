@@ -1,6 +1,6 @@
 import { tempo } from "../detect";
 import { listSwings, type SwingMeta } from "../storage";
-import { CLUB_LABEL, VERDICT_LABEL } from "../analysis/plane";
+import { CLUB_LABEL, PATH_LABEL, VERDICT_LABEL } from "../analysis/plane";
 
 const list = document.getElementById("historyList") as HTMLDivElement;
 const empty = document.getElementById("historyEmpty") as HTMLParagraphElement;
@@ -28,6 +28,7 @@ export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
     const parts = [when];
     if (s.setup) parts.push(CLUB_LABEL[s.setup.club]);
     if (s.plane) parts.push(VERDICT_LABEL[s.plane.verdict]);
+    if (s.plane?.path) parts.push(PATH_LABEL[s.plane.path].replace("Path: ", ""));
     if (r) parts.push(`${r.toFixed(1)}:1`);
     label.textContent = parts.join(" · ");
     if (s.plane) label.dataset.verdict = s.plane.verdict;

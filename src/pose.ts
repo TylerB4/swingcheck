@@ -1,6 +1,6 @@
 import { FilesetResolver, PoseLandmarker, type NormalizedLandmark } from "@mediapipe/tasks-vision";
 
-export type PoseModel = "lite" | "full";
+export type PoseModel = "lite" | "full" | "heavy";
 export type Landmarks = NormalizedLandmark[];
 
 const base = import.meta.env.BASE_URL;

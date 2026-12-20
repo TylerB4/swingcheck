@@ -45,11 +45,13 @@ export function drawSetupLine(ctx: CanvasRenderingContext2D, ball: Pt, lm: Landm
 /**
  * Plane lines plus the hand path up to frame `upTo`. Backswing is drawn white;
  * downswing is green on plane, red above the shoulder line, amber under the shaft line.
+ * `hands` is the cleaned path from handPath(), one entry per frame.
  */
 export function drawPlane(
   ctx: CanvasRenderingContext2D,
   plane: PlaneResult,
   frames: Frame[],
+  hands: (Pt | null)[],
   upTo: number,
   events: SwingEvents | null,
   w: number,
@@ -67,9 +69,8 @@ export function drawPlane(
   ctx.lineWidth = 4 * scale;
   let prev: Pt | null = null;
   for (let i = 0; i <= upTo && i < frames.length; i++) {
-    const lm = frames[i].landmarks;
-    if (!lm) continue;
-    const p = { x: (lm[15].x + lm[16].x) / 2, y: (lm[15].y + lm[16].y) / 2 };
+    const p = hands[i];
+    if (!p) continue;
     if (prev) {
       const downswing = events && frames[i].t > events.topT && frames[i].t <= events.impactT;
       let color = "rgba(255, 255, 255, 0.75)";

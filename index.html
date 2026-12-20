@@ -52,6 +52,7 @@
             <select id="model">
               <option value="lite" selected>Lite (faster)</option>
               <option value="full">Full (more accurate)</option>
+              <option value="heavy">Heavy (most accurate, slower, 30 MB)</option>
             </select>
           </label>
           <label class="field">
@@ -99,7 +100,10 @@
       <canvas id="liveCanvas"></canvas>
       <video id="video" playsinline muted autoplay></video>
       <div class="hud top">
-        <span id="fps">-- fps</span>
+        <div class="stats">
+          <span id="fps">-- fps</span>
+          <span id="tally" class="tally"></span>
+        </div>
         <div class="row">
           <button id="ballBtn" class="ghost" hidden>Move ball</button>
           <button id="stopBtn" class="ghost">End</button>
@@ -118,6 +122,7 @@
       <div class="hud top">
         <div class="stats">
           <span id="verdict" class="headline"></span>
+          <span id="swingPath" class="path"></span>
           <p id="advice" class="advice"></p>
           <span><span id="tempo"></span> <span id="frameInfo" class="muted"></span></span>
         </div>
