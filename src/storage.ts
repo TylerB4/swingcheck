@@ -130,6 +130,34 @@ export function nearestFrame(frames: Frame[], t: number): Frame | undefined {
   return best;
 }
 
+export interface StorageUsage {
+  swings: number;
+  /** Bytes used by saved swing frames and thumbnails. */
+  swingBytes: number;
+  /** Everything this site stores on the phone (swings + cached app and pose model), if the browser reports it. */
+  totalBytes: number | null;
+  quotaBytes: number | null;
+}
+
+export async function storageUsage(): Promise<StorageUsage> {
+  const tx = (await db()).transaction([META, CLIPS], "readonly");
+  const [metas, clips] = await Promise.all([
+    request(tx.objectStore(META).getAll() as IDBRequest<SwingMeta[]>),
+    request(tx.objectStore(CLIPS).getAll() as IDBRequest<ClipRecord[]>),
+  ]);
+  let swingBytes = 0;
+  for (const m of metas) swingBytes += m.thumb.size;
+  for (const c of clips) for (const f of c.frames) swingBytes += f.jpeg.size;
+  const est = await navigator.storage?.estimate?.().catch(() => undefined);
+  return { swings: metas.length, swingBytes, totalBytes: est?.usage ?? null, quotaBytes: est?.quota ?? null };
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB`;
+  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+}
+
 /** Asks the browser not to evict saved swings under storage pressure. */
 export function requestPersistence() {
   void navigator.storage?.persist?.().catch(() => {});

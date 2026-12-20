@@ -1,13 +1,30 @@
 import { tempo } from "../detect";
-import { listSwings, type SwingMeta } from "../storage";
+import { formatBytes, listSwings, storageUsage, type SwingMeta } from "../storage";
 import { CLUB_LABEL, PATH_LABEL, VERDICT_LABEL } from "../analysis/plane";
 
 const list = document.getElementById("historyList") as HTMLDivElement;
 const empty = document.getElementById("historyEmpty") as HTMLParagraphElement;
+const usageEl = document.getElementById("storageUsage") as HTMLParagraphElement;
+
+async function renderUsage() {
+  try {
+    const u = await storageUsage();
+    const avg = u.swings ? ` (about ${formatBytes(u.swingBytes / u.swings)} each)` : "";
+    let text = `${u.swings} swing${u.swings === 1 ? "" : "s"} · ${formatBytes(u.swingBytes)}${avg}`;
+    if (u.totalBytes !== null) {
+      text += ` · App total ${formatBytes(u.totalBytes)}`;
+      if (u.quotaBytes) text += ` of ${formatBytes(u.quotaBytes)} available`;
+    }
+    usageEl.textContent = text;
+  } catch {
+    usageEl.textContent = "";
+  }
+}
 let thumbUrls: string[] = [];
 
 /** Renders the saved-swing grid; `onOpen` fires with the tapped swing. */
 export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
+  void renderUsage();
   const swings = await listSwings();
   thumbUrls.forEach(URL.revokeObjectURL);
   thumbUrls = [];
