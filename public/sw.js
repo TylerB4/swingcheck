@@ -1,12 +1,12 @@
 // Offline support: precache the app shell + pose model, cache everything else on first fetch.
-const CACHE = "swingcheck-v2";
+const CACHE = "swingcheck-v3";
 const PRECACHE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./mediapipe/wasm/vision_wasm_internal.js",
   "./mediapipe/wasm/vision_wasm_internal.wasm",
-  "./models/pose_landmarker_lite.task",
+  "./models/pose_landmarker_heavy.task",
 ];
 
 self.addEventListener("install", (event) => {
