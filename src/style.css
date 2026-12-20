@@ -105,3 +105,69 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
 .controls .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 .controls select { padding: 0.5rem; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: var(--fg); border: 1px solid rgba(255, 255, 255, 0.35); }
 .toggle { display: flex; gap: 0.4rem; align-items: center; }
+
+.fields { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+
+/* Big, readable-from-the-ball arming status */
+.arm-state {
+  position: absolute;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 1.5rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+}
+.arm-state[data-state="address"] { border-color: var(--accent); color: var(--accent); }
+.arm-state[data-state="backswing"],
+.arm-state[data-state="downswing"],
+.arm-state[data-state="follow"] { border-color: var(--danger); color: var(--danger); }
+
+.banner {
+  position: absolute;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.stats { display: flex; flex-direction: column; }
+.headline { font-size: 1.4rem; font-weight: 700; }
+.chip {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--fg);
+  font-size: 0.9rem;
+}
+.chip:disabled { opacity: 0.35; }
+.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.6); }
+
+#history { overflow-y: auto; padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
+.history-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; }
+.history-head h2 { margin: 0; text-align: center; font-size: 1.2rem; }
+.history-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  font-size: 0.85rem;
+}
+.history-item img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }

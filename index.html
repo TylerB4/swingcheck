@@ -17,16 +17,37 @@
     <!-- Start screen -->
     <section id="start" class="screen">
       <h1>SwingCheck</h1>
-      <p class="sub">On-device swing capture. Nothing leaves your phone.</p>
-      <label class="field">
-        Pose model
-        <select id="model">
-          <option value="lite" selected>Lite (faster)</option>
-          <option value="full">Full (more accurate)</option>
-        </select>
-      </label>
+      <p class="sub">Hands-free swing capture. Nothing leaves your phone.</p>
+      <div class="fields">
+        <label class="field">
+          Pose model
+          <select id="model">
+            <option value="lite" selected>Lite (faster)</option>
+            <option value="full">Full (more accurate)</option>
+          </select>
+        </label>
+        <label class="field">
+          Replay before next shot
+          <select id="autoAdvance">
+            <option value="5">5 s</option>
+            <option value="8" selected>8 s</option>
+            <option value="15">15 s</option>
+            <option value="0">Stay until I tap</option>
+          </select>
+        </label>
+      </div>
       <button id="startBtn" class="primary">Start Session</button>
+      <button id="historyBtn" class="ghost">Saved swings</button>
       <p id="startStatus" class="status"></p>
+      <details class="guide">
+        <summary>How it works</summary>
+        <ul>
+          <li>Set the phone up, tap Start, and walk to the ball.</li>
+          <li>Hold your address still for about a second. You'll hear a beep when it's ready.</li>
+          <li>Swing. The app records it, saves it, and shows a slow-motion replay.</li>
+          <li>It re-arms on its own. Set up for the next shot.</li>
+        </ul>
+      </details>
       <details class="guide">
         <summary>Filming setup</summary>
         <ul>
@@ -45,12 +66,12 @@
       <video id="video" playsinline muted autoplay></video>
       <div class="hud top">
         <span id="fps">-- fps</span>
-        <span id="poseState">No pose</span>
         <button id="stopBtn" class="ghost">End</button>
       </div>
+      <div id="armState" class="arm-state">Step into frame</div>
       <div class="hud bottom">
-        <p class="hint">Swing, then tap to keep the last 4 seconds</p>
-        <button id="captureBtn" class="capture" aria-label="Capture last 4 seconds"></button>
+        <p class="hint">Manual backup: tap to keep the last few seconds</p>
+        <button id="captureBtn" class="capture" aria-label="Capture now"></button>
       </div>
     </section>
 
@@ -58,10 +79,20 @@
     <section id="replay" class="screen" hidden>
       <canvas id="replayCanvas"></canvas>
       <div class="hud top">
-        <span id="frameInfo"></span>
+        <div class="stats">
+          <span id="tempo" class="headline"></span>
+          <span id="frameInfo"></span>
+        </div>
         <label class="toggle"><input type="checkbox" id="skelToggle" checked /> Skeleton</label>
       </div>
+      <div id="advanceBanner" class="banner" hidden></div>
       <div class="hud bottom controls">
+        <div class="row" id="jumps">
+          <button class="chip" data-jump="address">Address</button>
+          <button class="chip" data-jump="top">Top</button>
+          <button class="chip" data-jump="impact">Impact</button>
+          <button class="chip" data-jump="finish">Finish</button>
+        </div>
         <input type="range" id="scrub" min="0" max="0" value="0" />
         <div class="row">
           <button id="prevBtn" class="ghost" aria-label="Previous frame">&#9664;&#9664;</button>
@@ -72,9 +103,23 @@
             <option value="0.5" selected>0.5x</option>
             <option value="1">1x</option>
           </select>
-          <button id="nextShotBtn" class="primary">Next shot</button>
+        </div>
+        <div class="row">
+          <button id="deleteBtn" class="ghost danger">Delete</button>
+          <button id="doneBtn" class="primary">Next shot</button>
         </div>
       </div>
+    </section>
+
+    <!-- Saved swings -->
+    <section id="history" class="screen" hidden>
+      <div class="history-head">
+        <button id="historyBack" class="ghost">Back</button>
+        <h2>Saved swings</h2>
+        <span></span>
+      </div>
+      <p id="historyEmpty" class="status" hidden>No saved swings yet.</p>
+      <div id="historyList" class="history-list"></div>
     </section>
 
     <script type="module" src="/src/main.ts"></script>

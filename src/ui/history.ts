@@ -1,0 +1,32 @@
+import { tempo } from "../detect";
+import { listSwings, type SwingMeta } from "../storage";
+
+const list = document.getElementById("historyList") as HTMLDivElement;
+const empty = document.getElementById("historyEmpty") as HTMLParagraphElement;
+let thumbUrls: string[] = [];
+
+/** Renders the saved-swing grid; `onOpen` fires with the tapped swing. */
+export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
+  const swings = await listSwings();
+  thumbUrls.forEach(URL.revokeObjectURL);
+  thumbUrls = [];
+  list.replaceChildren();
+  empty.hidden = swings.length > 0;
+
+  for (const s of swings) {
+    const url = URL.createObjectURL(s.thumb);
+    thumbUrls.push(url);
+    const item = document.createElement("button");
+    item.className = "history-item";
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    const label = document.createElement("span");
+    const when = new Date(s.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const r = s.events && tempo(s.events);
+    label.textContent = r ? `${when} · ${r.toFixed(1)}:1` : when;
+    item.append(img, label);
+    item.addEventListener("click", () => onOpen(s));
+    list.append(item);
+  }
+}

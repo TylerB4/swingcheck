@@ -30,6 +30,17 @@ export class RingBuffer {
     return out;
   }
 
+  /** Returns frames with from <= t <= to (caller owns them) and empties the buffer. */
+  takeRange(from: number, to: number): Frame[] {
+    const out: Frame[] = [];
+    for (const f of this.frames) {
+      if (f.t >= from && f.t <= to) out.push(f);
+      else f.bitmap.close();
+    }
+    this.frames = [];
+    return out;
+  }
+
   clear() {
     for (const f of this.frames) f.bitmap.close();
     this.frames = [];
@@ -40,8 +51,8 @@ export class RingBuffer {
   }
 }
 
-/** Long side of stored frames. 480px keeps a 4s/60fps buffer near 120 MB. */
-const STORE_LONG_SIDE = 480;
+/** Long side of stored frames. 440px keeps a 6s buffer near 80 MB at 30fps (160 MB at 60fps). */
+const STORE_LONG_SIDE = 440;
 
 export class FrameGrabber {
   private canvas = document.createElement("canvas");

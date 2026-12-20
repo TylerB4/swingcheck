@@ -1,9 +1,13 @@
 import type { Frame } from "../buffer";
+import { tempo, type SwingEvents } from "../detect";
+import { nearestFrame } from "../storage";
 import { drawSkeleton } from "./overlay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** Frame-by-frame replay of a captured clip. Owns the clip's bitmaps until closed. */
+type Jump = "address" | "top" | "impact" | "finish";
+
+/** Frame-by-frame replay of a clip. Owns the clip's bitmaps until closed. */
 export class Replay {
   private canvas = $<HTMLCanvasElement>("replayCanvas");
   private ctx = this.canvas.getContext("2d")!;
@@ -12,13 +16,23 @@ export class Replay {
   private speed = $<HTMLSelectElement>("speed");
   private skelToggle = $<HTMLInputElement>("skelToggle");
   private frameInfo = $<HTMLSpanElement>("frameInfo");
+  private tempoEl = $<HTMLSpanElement>("tempo");
+  private jumps = $<HTMLDivElement>("jumps");
 
   private frames: Frame[] = [];
+  private events: SwingEvents | null = null;
   private index = 0;
   private playing = false;
+  private loop = false;
   private raf = 0;
+  /** Bitmaps can't be freed until a pending save has finished encoding them. */
+  private pendingSave: Promise<unknown> = Promise.resolve();
+
+  /** Called on any user interaction with the replay (used to cancel auto-advance). */
+  onInteract?: () => void;
 
   constructor() {
+    const interact = () => this.onInteract?.();
     this.scrub.addEventListener("input", () => {
       this.pause();
       this.show(Number(this.scrub.value));
@@ -27,23 +41,51 @@ export class Replay {
     $("nextBtn").addEventListener("click", () => this.step(1));
     this.playBtn.addEventListener("click", () => (this.playing ? this.pause() : this.play()));
     this.skelToggle.addEventListener("change", () => this.show(this.index));
+    this.jumps.addEventListener("click", (e) => {
+      const jump = (e.target as HTMLElement).dataset.jump as Jump | undefined;
+      if (jump) this.jumpTo(jump);
+    });
+    $("replay").addEventListener("pointerdown", interact);
   }
 
-  open(frames: Frame[]) {
+  open(frames: Frame[], events: SwingEvents | null, opts: { loop?: boolean; pendingSave?: Promise<unknown> } = {}) {
     this.close();
     this.frames = frames;
+    this.events = events;
+    this.loop = opts.loop ?? false;
+    this.pendingSave = opts.pendingSave ?? Promise.resolve();
+
     const first = frames[0].bitmap;
     this.canvas.width = first.width;
     this.canvas.height = first.height;
     this.scrub.max = String(frames.length - 1);
+
+    const r = events && tempo(events);
+    this.tempoEl.textContent = r ? `Tempo ${r.toFixed(1)} : 1` : "";
+    for (const b of this.jumps.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
+      const needsEvents = b.dataset.jump === "top" || b.dataset.jump === "impact";
+      b.disabled = needsEvents && !events;
+    }
+
     this.show(0);
     this.play();
   }
 
   close() {
     this.pause();
-    for (const f of this.frames) f.bitmap.close();
+    const frames = this.frames;
     this.frames = [];
+    void this.pendingSave.finally(() => frames.forEach((f) => f.bitmap.close()));
+  }
+
+  private jumpTo(jump: Jump) {
+    this.pause();
+    const last = this.frames.length - 1;
+    if (jump === "address") return this.show(0);
+    if (jump === "finish") return this.show(last);
+    if (!this.events) return;
+    const target = nearestFrame(this.frames, jump === "top" ? this.events.topT : this.events.impactT);
+    if (target) this.show(this.frames.indexOf(target));
   }
 
   private step(delta: number) {
@@ -69,15 +111,23 @@ export class Replay {
     if (this.index >= this.frames.length - 1) this.show(0);
     this.playing = true;
     this.playBtn.textContent = "Pause";
-    const startWall = performance.now();
-    const startClip = this.frames[this.index].t;
+    let startWall = performance.now();
+    let startClip = this.frames[this.index].t;
     const tick = () => {
       if (!this.playing) return;
       const clipT = startClip + (performance.now() - startWall) * Number(this.speed.value);
       let i = this.index;
       while (i < this.frames.length - 1 && this.frames[i + 1].t <= clipT) i++;
       if (i !== this.index) this.show(i);
-      if (i >= this.frames.length - 1) return this.pause();
+      if (i >= this.frames.length - 1) {
+        if (!this.loop) return this.pause();
+        // Hold the finish briefly, then loop.
+        if (clipT - this.frames[i].t > 600) {
+          this.show(0);
+          startWall = performance.now();
+          startClip = this.frames[0].t;
+        }
+      }
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
