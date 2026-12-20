@@ -124,6 +124,13 @@ export async function deleteSwing(id: string): Promise<void> {
   await done(tx);
 }
 
+export async function deleteAllSwings(): Promise<void> {
+  const tx = (await db()).transaction([META, CLIPS], "readwrite");
+  tx.objectStore(META).clear();
+  tx.objectStore(CLIPS).clear();
+  await done(tx);
+}
+
 export function nearestFrame(frames: Frame[], t: number): Frame | undefined {
   let best: Frame | undefined;
   for (const f of frames) if (!best || Math.abs(f.t - t) < Math.abs(best.t - t)) best = f;

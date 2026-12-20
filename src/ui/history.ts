@@ -1,5 +1,5 @@
 import { tempo } from "../detect";
-import { formatBytes, listSwings, storageUsage, type SwingMeta } from "../storage";
+import { deleteAllSwings, formatBytes, listSwings, storageUsage, type SwingMeta } from "../storage";
 import { CLUB_LABEL, PATH_LABEL, VERDICT_LABEL } from "../analysis/plane";
 
 const list = document.getElementById("historyList") as HTMLDivElement;
@@ -20,12 +20,45 @@ async function renderUsage() {
     usageEl.textContent = "";
   }
 }
+const deleteAllBtn = document.getElementById("deleteAllBtn") as HTMLButtonElement;
 let thumbUrls: string[] = [];
+let swingCount = 0;
+let armTimer = 0;
+let lastOnOpen: (meta: SwingMeta) => void = () => {};
+
+function resetDeleteAll() {
+  clearTimeout(armTimer);
+  armTimer = 0;
+  deleteAllBtn.textContent = "Delete all swings";
+  deleteAllBtn.classList.remove("armed");
+}
+
+/** Two taps: the first arms the button for 3 seconds and shows how many will go. */
+deleteAllBtn.addEventListener("click", async () => {
+  if (!armTimer) {
+    deleteAllBtn.textContent = `Tap again to delete all ${swingCount}`;
+    deleteAllBtn.classList.add("armed");
+    armTimer = window.setTimeout(resetDeleteAll, 3000);
+    return;
+  }
+  resetDeleteAll();
+  deleteAllBtn.disabled = true;
+  try {
+    await deleteAllSwings();
+  } finally {
+    deleteAllBtn.disabled = false;
+  }
+  await renderHistory(lastOnOpen);
+});
 
 /** Renders the saved-swing grid; `onOpen` fires with the tapped swing. */
 export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
+  lastOnOpen = onOpen;
+  resetDeleteAll();
   void renderUsage();
   const swings = await listSwings();
+  swingCount = swings.length;
+  deleteAllBtn.hidden = swings.length === 0;
   thumbUrls.forEach(URL.revokeObjectURL);
   thumbUrls = [];
   list.replaceChildren();
