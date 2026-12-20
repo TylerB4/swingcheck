@@ -24,7 +24,8 @@ const deleteAllBtn = document.getElementById("deleteAllBtn") as HTMLButtonElemen
 let thumbUrls: string[] = [];
 let swingCount = 0;
 let armTimer = 0;
-let lastOnOpen: (meta: SwingMeta) => void = () => {};
+type OnOpen = (meta: SwingMeta, all: SwingMeta[]) => void;
+let lastOnOpen: OnOpen = () => {};
 
 function resetDeleteAll() {
   clearTimeout(armTimer);
@@ -51,8 +52,8 @@ deleteAllBtn.addEventListener("click", async () => {
   await renderHistory(lastOnOpen);
 });
 
-/** Renders the saved-swing grid; `onOpen` fires with the tapped swing. */
-export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
+/** Renders the saved-swing grid; `onOpen` fires with the tapped swing and the full (newest-first) list. */
+export async function renderHistory(onOpen: OnOpen) {
   lastOnOpen = onOpen;
   resetDeleteAll();
   void renderUsage();
@@ -83,7 +84,7 @@ export async function renderHistory(onOpen: (meta: SwingMeta) => void) {
     label.textContent = parts.join(" · ");
     if (s.plane) label.dataset.verdict = s.plane.verdict;
     item.append(img, label);
-    item.addEventListener("click", () => onOpen(s));
+    item.addEventListener("click", () => onOpen(s, swings));
     list.append(item);
   }
 }

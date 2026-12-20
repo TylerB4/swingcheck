@@ -4,7 +4,7 @@ import { FpsMeter, startCamera, stopCamera, WakeLock } from "./camera";
 import { createPoseLandmarker, type Landmarks, type PoseModel } from "./pose";
 import { FrameGrabber, RingBuffer } from "./buffer";
 import { SwingDetector, tempo, type DetectorState, type SwingEvents } from "./detect";
-import { deleteSwing, loadSwing, requestPersistence, saveSwing } from "./storage";
+import { deleteSwing, loadSwing, requestPersistence, saveSwing, type SwingMeta } from "./storage";
 import { analyzePlane, PATH_SPOKEN, VERDICT_SPOKEN, type Club, type Handed, type Pt, type SwingSetup, type View } from "./analysis/plane";
 import { drawSetupLine, drawSkeleton } from "./ui/overlay";
 import { Replay } from "./ui/replay";
@@ -367,25 +367,80 @@ async function deleteCurrent() {
   resetDeleteBtn();
   const id = await replaySwingId;
   if (id) await deleteSwing(id);
-  if (replayMode === "result") nextShot();
-  else void openHistory();
+  if (replayMode === "result") return nextShot();
+  // Browsing saved swings: stay in the viewer and show the next one.
+  savedList.splice(savedIndex, 1);
+  if (!savedList.length) return void openHistory();
+  void openSaved(Math.min(savedIndex, savedList.length - 1));
 }
 
 // ---------- History ----------
 
+/** Saved swings being browsed (newest first) and which one is open. */
+let savedList: SwingMeta[] = [];
+let savedIndex = -1;
+let savedLoadToken = 0;
+
 async function openHistory() {
   replay.close();
   show("history");
-  await renderHistory(async (meta) => {
-    const frames = await loadSwing(meta.id);
-    replayMode = "saved";
-    replaySwingId = Promise.resolve(meta.id);
-    doneBtn.textContent = "Back";
-    resetDeleteBtn();
-    show("replay");
-    replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane });
+  await renderHistory((meta, all) => {
+    savedList = all;
+    void openSaved(all.indexOf(meta));
   });
 }
+
+async function openSaved(index: number) {
+  const meta = savedList[index];
+  if (!meta) return;
+  const token = ++savedLoadToken;
+  const frames = await loadSwing(meta.id);
+  if (token !== savedLoadToken) {
+    // A newer swipe won the race; drop this clip.
+    frames.forEach((f) => f.bitmap.close());
+    return;
+  }
+  savedIndex = index;
+  replayMode = "saved";
+  replaySwingId = Promise.resolve(meta.id);
+  doneBtn.textContent = "Back";
+  resetDeleteBtn();
+  show("replay");
+  replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane });
+  flashBanner(`Swing ${index + 1} of ${savedList.length}${savedList.length > 1 ? " · swipe for more" : ""}`);
+}
+
+let flashTimer = 0;
+function flashBanner(text: string) {
+  clearTimeout(flashTimer);
+  showBanner(text);
+  flashTimer = window.setTimeout(() => (banner.hidden = true), 1800);
+}
+
+/** Swipe left = next (older) swing, right = previous (newer), while browsing saved swings. */
+function setupSwipe() {
+  const canvas = $<HTMLCanvasElement>("replayCanvas");
+  let start: { x: number; y: number; t: number } | null = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    start = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!start || replayMode !== "saved") return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const quick = performance.now() - start.t < 700;
+    start = null;
+    if (!quick || Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const next = savedIndex + (dx < 0 ? 1 : -1);
+    if (next < 0 || next >= savedList.length) {
+      flashBanner(next < 0 ? "Newest swing" : "Oldest swing");
+      return;
+    }
+    void openSaved(next);
+  });
+  canvas.addEventListener("pointercancel", () => (start = null));
+}
+setupSwipe();
 
 // ---------- Wiring ----------
 
