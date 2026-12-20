@@ -186,8 +186,8 @@ export const VERDICT_SPOKEN: Record<PlaneVerdict, string> = {
   flat: "Under plane.",
 };
 
-/** One or two sentences of coaching for the result screen. */
-export function planeAdvice(r: PlaneResult, handed: Handed = "right"): string {
+/** Short coaching points for the result screen, most important first. */
+export function planeAdvice(r: PlaneResult, handed: Handed = "right"): string[] {
   // "Out to right field" for a right-hander is left field for a lefty.
   const field = handed === "right" ? "right field" : "left field";
   const tips: string[] = [];
@@ -221,7 +221,7 @@ export function planeAdvice(r: PlaneResult, handed: Handed = "right"): string {
     if (r.backswing > r.over) tips.push("Backswing: hands went outside and steep early. Try a wider, lower takeaway.");
     else if (r.backswing < r.under) tips.push("Backswing: takeaway went too far inside. Keep the hands in front of your chest.");
   }
-  return tips.join(" ");
+  return tips;
 }
 
 function meanPt(pts: Pt[]): Pt {

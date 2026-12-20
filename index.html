@@ -120,11 +120,12 @@
     <section id="replay" class="screen" hidden>
       <canvas id="replayCanvas"></canvas>
       <div class="hud top">
-        <div class="stats">
+        <div id="analysisCard" class="analysis-card" role="button" tabindex="0">
           <span id="verdict" class="headline"></span>
           <span id="swingPath" class="path"></span>
-          <p id="advice" class="advice"></p>
-          <span><span id="tempo"></span> <span id="frameInfo" class="muted"></span></span>
+          <ul id="advice" class="advice"></ul>
+          <span class="meta"><span id="tempo"></span> <span id="frameInfo" class="muted"></span></span>
+          <span id="cardHint" class="card-hint"></span>
         </div>
         <div class="toggles">
           <label class="toggle"><input type="checkbox" id="planeToggle" checked /> Plane</label>

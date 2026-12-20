@@ -306,7 +306,7 @@ function capture(events: SwingEvents | null) {
   doneBtn.textContent = "Next shot";
   resetDeleteBtn();
   show("replay");
-  replay.open(frames, events, { setup, plane, loop: true, pendingSave: save.catch(() => {}) });
+  replay.open(frames, events, { setup, plane, loop: true, expandCard: true, pendingSave: save.catch(() => {}) });
   startAdvance();
 }
 

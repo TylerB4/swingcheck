@@ -205,3 +205,58 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
 .usage:empty { display: none; }
 .delete-all { display: flex; justify-content: center; margin: 2.5rem 0 1rem; }
 #replayCanvas { touch-action: none; }
+
+/* Verdict card: full-size right after a swing, then a compact bar over the replay. */
+.analysis-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: calc(100% - 8.5rem);
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(8, 20, 12, 0.85);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.analysis-card .headline { font-size: 1.35rem; }
+.analysis-card .path { font-size: 1rem; }
+.analysis-card .advice { display: none; }
+.analysis-card .meta { font-size: 0.85rem; }
+.card-hint { font-size: 0.8rem; color: var(--muted); }
+.card-hint:empty { display: none; }
+
+.analysis-card.expanded {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.4rem;
+  gap: 0.6rem;
+  background: rgba(8, 20, 12, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+.analysis-card.expanded .headline { font-size: 2.4rem; line-height: 1.1; }
+.analysis-card.expanded .path { font-size: 1.5rem; }
+.analysis-card.expanded .advice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 1.15rem;
+  line-height: 1.45;
+  text-shadow: none;
+  max-width: none;
+}
+.analysis-card.expanded .meta { font-size: 1rem; }
+.analysis-card.expanded .card-hint { margin-top: 0.4rem; text-align: center; font-size: 0.9rem; }
+
+/* Countdown banner sits above the replay controls so it doesn't cover the card. */
+#advanceBanner { top: auto; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 11rem); }

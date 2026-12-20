@@ -13,6 +13,8 @@ export interface ReplayOptions {
   setup?: SwingSetup;
   plane?: PlaneResult | null;
   loop?: boolean;
+  /** Show the verdict card full-size first, then shrink it so the replay is visible. */
+  expandCard?: boolean;
   /** Bitmaps can't be freed until a pending save has finished encoding them. */
   pendingSave?: Promise<unknown>;
 }
@@ -29,7 +31,10 @@ export class Replay {
   private frameInfo = $<HTMLSpanElement>("frameInfo");
   private tempoEl = $<HTMLSpanElement>("tempo");
   private verdictEl = $<HTMLSpanElement>("verdict");
-  private adviceEl = $<HTMLParagraphElement>("advice");
+  private adviceEl = $<HTMLUListElement>("advice");
+  private card = $<HTMLDivElement>("analysisCard");
+  private cardHint = $<HTMLSpanElement>("cardHint");
+  private cardTimer = 0;
   private pathEl = $<HTMLSpanElement>("swingPath");
   private jumps = $<HTMLDivElement>("jumps");
 
@@ -61,6 +66,22 @@ export class Replay {
       if (jump) this.jumpTo(jump);
     });
     $("replay").addEventListener("pointerdown", () => this.onInteract?.());
+    this.card.addEventListener("click", () => (this.card.classList.contains("expanded") ? this.collapseCard() : this.expandCard()));
+  }
+
+  private expandCard() {
+    clearTimeout(this.cardTimer);
+    this.pause();
+    this.card.classList.add("expanded");
+    this.cardHint.textContent = "Tap to watch the replay";
+  }
+
+  private collapseCard() {
+    clearTimeout(this.cardTimer);
+    const wasExpanded = this.card.classList.contains("expanded");
+    this.card.classList.remove("expanded");
+    this.cardHint.textContent = this.adviceEl.childElementCount ? "Tap for tips" : "";
+    if (wasExpanded && this.frames.length) this.play();
   }
 
   open(frames: Frame[], events: SwingEvents | null, opts: ReplayOptions = {}) {
@@ -86,11 +107,19 @@ export class Replay {
     }
 
     this.show(0);
-    this.play();
+    const hasTips = this.adviceEl.childElementCount > 0;
+    if (opts.expandCard && hasTips) {
+      this.expandCard();
+      this.cardTimer = window.setTimeout(() => this.collapseCard(), 2500);
+    } else {
+      this.collapseCard();
+      this.play();
+    }
   }
 
   close() {
     this.pause();
+    clearTimeout(this.cardTimer);
     const frames = this.frames;
     this.frames = [];
     void this.pendingSave.finally(() => frames.forEach((f) => f.bitmap.close()));
@@ -100,7 +129,7 @@ export class Replay {
     if (this.plane) {
       this.verdictEl.textContent = VERDICT_LABEL[this.plane.verdict];
       this.verdictEl.dataset.verdict = this.plane.verdict;
-      this.adviceEl.textContent = planeAdvice(this.plane, setup?.handed);
+      this.setTips(planeAdvice(this.plane, setup?.handed));
       this.pathEl.textContent = this.plane.path ? PATH_LABEL[this.plane.path] : "";
       this.pathEl.dataset.path = this.plane.path ?? "";
       return;
@@ -108,10 +137,20 @@ export class Replay {
     delete this.verdictEl.dataset.verdict;
     this.pathEl.textContent = "";
     this.verdictEl.textContent = this.events ? "Swing captured" : "Clip";
-    if (!this.events) this.adviceEl.textContent = "Manual capture: no swing analysis.";
-    else if (setup?.view === "faceon") this.adviceEl.textContent = "Plane check needs the down-the-line view.";
-    else if (setup && !setup.ball) this.adviceEl.textContent = "Tap the ball on the live screen to get plane feedback.";
-    else this.adviceEl.textContent = "";
+    if (!this.events) this.setTips(["Manual capture: no swing analysis."]);
+    else if (setup?.view === "faceon") this.setTips(["Plane check needs the down-the-line view."]);
+    else if (setup && !setup.ball) this.setTips(["Tap the ball on the live screen to get plane feedback."]);
+    else this.setTips([]);
+  }
+
+  private setTips(tips: string[]) {
+    this.adviceEl.replaceChildren(
+      ...tips.map((t) => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        return li;
+      }),
+    );
   }
 
   private jumpTo(jump: Jump) {
