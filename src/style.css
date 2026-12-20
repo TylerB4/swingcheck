@@ -159,6 +159,8 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
 }
 .chip:disabled { opacity: 0.35; }
 .danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.6); }
+.small { padding: 0.3rem 0.7rem; font-size: 0.85rem; margin-top: 0.4rem; }
+.danger.armed { background: var(--danger); color: #fff; }
 
 #history { overflow-y: auto; padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
 .history-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; }

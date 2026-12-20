@@ -286,6 +286,7 @@ function capture(events: SwingEvents | null) {
 
   replayMode = "result";
   doneBtn.textContent = "Next shot";
+  resetDeleteBtn();
   show("replay");
   replay.open(frames, events, { setup, plane, loop: true, pendingSave: save.catch(() => {}) });
   startAdvance();
@@ -326,8 +327,26 @@ function nextShot() {
   resumeLive();
 }
 
+const deleteBtn = $<HTMLButtonElement>("deleteBtn");
+let deleteArmTimer = 0;
+
+function resetDeleteBtn() {
+  clearTimeout(deleteArmTimer);
+  deleteArmTimer = 0;
+  deleteBtn.textContent = "Delete";
+  deleteBtn.classList.remove("armed");
+}
+
+/** Two taps to delete: the first arms the button for 3 seconds. */
 async function deleteCurrent() {
   clearAdvance();
+  if (!deleteArmTimer) {
+    deleteBtn.textContent = "Tap again to delete";
+    deleteBtn.classList.add("armed");
+    deleteArmTimer = window.setTimeout(resetDeleteBtn, 3000);
+    return;
+  }
+  resetDeleteBtn();
   const id = await replaySwingId;
   if (id) await deleteSwing(id);
   if (replayMode === "result") nextShot();
@@ -344,6 +363,7 @@ async function openHistory() {
     replayMode = "saved";
     replaySwingId = Promise.resolve(meta.id);
     doneBtn.textContent = "Back";
+    resetDeleteBtn();
     show("replay");
     replay.open(frames, meta.events, { setup: meta.setup, plane: meta.plane });
   });
