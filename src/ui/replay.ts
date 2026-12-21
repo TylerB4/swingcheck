@@ -6,6 +6,8 @@ import { handPath, type Pt } from "../analysis/handpath";
 import { bodyAdvice, bodyChecks, type BodyResult } from "../analysis/body";
 import { drawPlane, drawSkeleton } from "./overlay";
 import { numbersText, renderNumbers, type NumbersInput } from "./numbers";
+import { buildExport, shareFile } from "../export";
+import { formatBytes } from "../storage";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -46,6 +48,9 @@ export class Replay {
   private numbersPanel = $<HTMLDivElement>("numbersPanel");
   private copyBtn = $<HTMLButtonElement>("copyNumbersBtn");
   private numbers: NumbersInput | null = null;
+  private exportBtn = $<HTMLButtonElement>("exportBtn");
+  private exportFile: File | null = null;
+  private exportBusy = false;
 
   private frames: Frame[] = [];
   private events: SwingEvents | null = null;
@@ -77,6 +82,7 @@ export class Replay {
     $("replay").addEventListener("pointerdown", () => this.onInteract?.());
     this.numbersToggle.addEventListener("change", () => this.syncNumbers());
     this.copyBtn.addEventListener("click", () => void this.copyNumbers());
+    this.exportBtn.addEventListener("click", () => void this.onExport());
     this.card.addEventListener("click", () => (this.card.classList.contains("expanded") ? this.collapseCard() : this.expandCard()));
   }
 
@@ -118,6 +124,8 @@ export class Replay {
     this.numbers = { frames, events, setup: opts.setup, plane: this.plane, body: this.body };
     renderNumbers($("numbersBody"), this.numbers);
     this.copyBtn.textContent = "Copy numbers";
+    this.exportFile = null;
+    this.exportBtn.textContent = "Export";
     for (const b of this.jumps.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       const needsEvents = b.dataset.jump === "top" || b.dataset.jump === "impact";
       b.disabled = needsEvents && !events;
@@ -140,6 +148,7 @@ export class Replay {
     const frames = this.frames;
     this.frames = [];
     this.numbers = null;
+    this.exportFile = null;
     this.numbersPanel.hidden = true;
     void this.pendingSave.finally(() => frames.forEach((f) => f.bitmap.close()));
   }
@@ -156,6 +165,34 @@ export class Replay {
       this.copyBtn.textContent = "Copied ✓";
     } catch {
       this.copyBtn.textContent = "Copy failed: take a screenshot";
+    }
+  }
+
+  /**
+   * Two taps: the first builds the file (which takes a moment), the second opens
+   * the share sheet. iOS only allows sharing straight from a tap, so the slow
+   * part can't sit between the tap and the share.
+   */
+  private async onExport() {
+    if (this.exportFile) {
+      const result = await shareFile(this.exportFile);
+      if (result !== "cancelled") this.exportBtn.textContent = result === "shared" ? "Shared ✓ (again?)" : "Saved ✓ (again?)";
+      return;
+    }
+    if (!this.numbers || this.exportBusy) return;
+    const numbers = this.numbers;
+    this.exportBusy = true;
+    this.pause();
+    this.exportBtn.textContent = "Preparing…";
+    try {
+      const file = await buildExport(numbers);
+      if (this.numbers !== numbers) return; // another swing was opened meanwhile
+      this.exportFile = file;
+      this.exportBtn.textContent = `Share file (${formatBytes(file.size)})`;
+    } catch {
+      if (this.numbers === numbers) this.exportBtn.textContent = "Export failed";
+    } finally {
+      this.exportBusy = false;
     }
   }
 
