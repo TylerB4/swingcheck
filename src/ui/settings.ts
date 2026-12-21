@@ -1,6 +1,6 @@
 /** Remembers start-screen choices between visits. Storage may be unavailable (private mode); that's fine. */
 const KEY = "swingcheck.settings";
-const FIELDS = ["view", "club", "handed", "model", "autoAdvance", "voice"] as const;
+const FIELDS = ["view", "club", "handed", "model", "autoAdvance", "voice", "numbersToggle"] as const;
 
 type Field = (typeof FIELDS)[number];
 

@@ -5,6 +5,7 @@ import { PATH_LABEL, planeAdvice, VERDICT_LABEL, type PlaneResult, type SwingSet
 import { handPath, type Pt } from "../analysis/handpath";
 import { bodyAdvice, bodyChecks, type BodyResult } from "../analysis/body";
 import { drawPlane, drawSkeleton } from "./overlay";
+import { numbersText, renderNumbers, type NumbersInput } from "./numbers";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -41,6 +42,10 @@ export class Replay {
   private checksEl = $<HTMLDivElement>("checks");
   private body: BodyResult | null = null;
   private jumps = $<HTMLDivElement>("jumps");
+  private numbersToggle = $<HTMLInputElement>("numbersToggle");
+  private numbersPanel = $<HTMLDivElement>("numbersPanel");
+  private copyBtn = $<HTMLButtonElement>("copyNumbersBtn");
+  private numbers: NumbersInput | null = null;
 
   private frames: Frame[] = [];
   private events: SwingEvents | null = null;
@@ -70,6 +75,8 @@ export class Replay {
       if (jump) this.jumpTo(jump);
     });
     $("replay").addEventListener("pointerdown", () => this.onInteract?.());
+    this.numbersToggle.addEventListener("change", () => this.syncNumbers());
+    this.copyBtn.addEventListener("click", () => void this.copyNumbers());
     this.card.addEventListener("click", () => (this.card.classList.contains("expanded") ? this.collapseCard() : this.expandCard()));
   }
 
@@ -78,6 +85,7 @@ export class Replay {
     this.pause();
     this.card.classList.add("expanded");
     this.cardHint.textContent = "Tap to watch the replay";
+    this.syncNumbers();
   }
 
   private collapseCard() {
@@ -85,6 +93,7 @@ export class Replay {
     const wasExpanded = this.card.classList.contains("expanded");
     this.card.classList.remove("expanded");
     this.cardHint.textContent = this.adviceEl.childElementCount ? "Tap for tips" : "";
+    this.syncNumbers();
     if (wasExpanded && this.frames.length) this.play();
   }
 
@@ -106,6 +115,9 @@ export class Replay {
     const r = events && tempo(events);
     this.tempoEl.textContent = r ? `Tempo ${r.toFixed(1)} : 1 ·` : "";
     this.renderVerdict(opts.setup);
+    this.numbers = { frames, events, setup: opts.setup, plane: this.plane, body: this.body };
+    renderNumbers($("numbersBody"), this.numbers);
+    this.copyBtn.textContent = "Copy numbers";
     for (const b of this.jumps.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
       const needsEvents = b.dataset.jump === "top" || b.dataset.jump === "impact";
       b.disabled = needsEvents && !events;
@@ -127,7 +139,24 @@ export class Replay {
     clearTimeout(this.cardTimer);
     const frames = this.frames;
     this.frames = [];
+    this.numbers = null;
+    this.numbersPanel.hidden = true;
     void this.pendingSave.finally(() => frames.forEach((f) => f.bitmap.close()));
+  }
+
+  /** The numbers panel shows when toggled on, but never over the full-size card. */
+  private syncNumbers() {
+    this.numbersPanel.hidden = !this.numbersToggle.checked || this.card.classList.contains("expanded") || !this.numbers;
+  }
+
+  private async copyNumbers() {
+    if (!this.numbers) return;
+    try {
+      await navigator.clipboard.writeText(numbersText(this.numbers));
+      this.copyBtn.textContent = "Copied ✓";
+    } catch {
+      this.copyBtn.textContent = "Copy failed: take a screenshot";
+    }
   }
 
   private renderVerdict(setup?: SwingSetup) {

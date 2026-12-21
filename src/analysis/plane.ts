@@ -155,10 +155,18 @@ export function analyzePlane(frames: Frame[], events: SwingEvents, setup: SwingS
  * Out-to-in when the hands come down well above the shaft line, or clearly
  * outside (above) their own backswing path; in-to-out for the mirror case.
  */
+export const PATH_LIMITS = {
+  outToIn: 0.6, // approach above this = out-to-in
+  inToOut: -0.1, // approach below this = in-to-out
+  loop: 0.25, // came down this far outside/inside the backswing...
+  loopApproach: 0.3, // ...with the approach on that side of this
+};
+
 function classifyPath(approach: number, loop: number | null): SwingPath {
   const l = loop ?? 0;
-  if (approach > 0.6 || (l > 0.25 && approach > 0.3)) return "outToIn";
-  if (approach < -0.1 || (l < -0.25 && approach < 0.3)) return "inToOut";
+  const P = PATH_LIMITS;
+  if (approach > P.outToIn || (l > P.loop && approach > P.loopApproach)) return "outToIn";
+  if (approach < P.inToOut || (l < -P.loop && approach < P.loopApproach)) return "inToOut";
   return "square";
 }
 
