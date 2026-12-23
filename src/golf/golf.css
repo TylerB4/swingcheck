@@ -1,0 +1,143 @@
+/* GreenScreen Golf: green-phosphor terminal look, scoped to #golf. */
+#golf {
+  --t-bg: #000;
+  --t-fg: #33ff33;
+  --t-dim: #1c8f1c;
+  --t-muted: #0e5e0e;
+  --t-sug: #aaffaa;
+  --t-danger: #ff5533;
+  display: flex;
+  flex-direction: column;
+  background: var(--t-bg);
+  color: var(--t-fg);
+  font: 14px/1.35 Menlo, ui-monospace, "SF Mono", Consolas, monospace;
+  z-index: 10;
+}
+#golf * { font-family: inherit; }
+
+#golf .t-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  border-bottom: 1px solid var(--t-muted);
+}
+#golf .t-brand { color: var(--t-dim); font-size: 11px; letter-spacing: 1px; }
+
+#golf .t-main {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+#golf .t-page { display: flex; flex-direction: column; gap: 10px; padding: 12px; max-width: 34rem; margin: 0 auto; }
+
+#golf .t-nav {
+  display: flex;
+  border-top: 1px solid var(--t-muted);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#golf .t-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0 6px;
+  background: none;
+  border: 0;
+  color: var(--t-dim);
+  font-size: 9px;
+}
+#golf .t-tab .glyph { font-size: 15px; font-weight: bold; }
+#golf .t-tab.on { color: var(--t-fg); }
+
+#golf .t-head { margin: 0; font-size: 18px; letter-spacing: 1px; }
+#golf .t-dim { color: var(--t-dim); }
+#golf .t-label { color: var(--t-dim); font-size: 11px; letter-spacing: 1px; }
+#golf .t-big { font-size: 32px; font-weight: bold; line-height: 1.1; }
+
+#golf .t-box { border: 2px solid var(--t-fg); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#golf .t-box-title { color: var(--t-dim); font-size: 11px; letter-spacing: 1px; font-weight: bold; text-align: center; }
+
+#golf .t-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+#golf .t-row.left { justify-content: flex-start; }
+#golf .t-row.gap-lg { gap: 16px; }
+#golf .t-row.stepper { gap: 16px; }
+#golf .t-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+#golf .t-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 2px solid var(--t-fg);
+  border-radius: 0;
+  background: transparent;
+  color: var(--t-fg);
+  font-weight: bold;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+#golf .t-btn.small { min-width: 36px; min-height: 34px; padding: 6px 8px; font-size: 12px; }
+#golf .t-btn.wide { width: 100%; }
+#golf .t-page > .t-btn.small { align-self: flex-start; }
+#golf .t-btn.sug { border-color: var(--t-sug); border-style: dashed; }
+#golf .t-btn.sel { background: var(--t-fg); color: #000; }
+#golf .t-btn.danger { border-color: var(--t-danger); color: var(--t-danger); }
+#golf .t-btn:active { opacity: 0.6; }
+#golf .t-btn:disabled { opacity: 0.35; }
+
+#golf .t-hole-head, #golf .t-hole-sub { display: flex; align-items: center; justify-content: space-between; }
+
+#golf .t-gps { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+#golf .t-dist .num { font-size: 32px; font-weight: bold; }
+#golf .t-msg { color: var(--t-danger); text-align: center; }
+#golf .t-confirm { font-weight: bold; text-align: center; }
+
+#golf .t-footer { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--t-muted); }
+
+#golf .t-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--t-muted);
+  color: var(--t-fg);
+  text-align: left;
+  font-size: 14px;
+}
+#golf .t-list-row:last-child { border-bottom: 0; }
+#golf .t-list-row.editing { background: var(--t-muted); }
+#golf .t-link { flex: 1; background: none; border: 0; padding: 4px 0; color: var(--t-fg); text-align: left; font-size: 14px; }
+#golf .t-right { text-align: right; white-space: nowrap; }
+
+#golf .t-summary { display: flex; justify-content: space-between; text-align: center; }
+#golf .t-summary .t-big { font-size: 20px; }
+#golf .t-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+#golf .t-table { width: 100%; border-collapse: collapse; }
+#golf .t-table th { color: var(--t-dim); font-size: 11px; font-weight: normal; text-align: left; padding: 2px 4px 4px 0; }
+#golf .t-table td { padding: 4px 4px 4px 0; border-bottom: 1px solid var(--t-muted); }
+#golf .t-table td.club { max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#golf .t-form-table td { border-bottom: 0; padding: 2px 4px 2px 0; }
+
+#golf .t-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid var(--t-fg);
+  border-radius: 0;
+  background: #000;
+  color: var(--t-fg);
+  /* 16px stops iOS zooming in when a field is tapped. */
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#golf .t-input::placeholder { color: var(--t-muted); }
+#golf .t-input.cell { width: 3.2em; padding: 4px; }
+#golf .t-input.cell.wide { width: 4.2em; }

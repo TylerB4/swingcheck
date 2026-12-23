@@ -50,6 +50,7 @@ h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
   font-weight: 700;
 }
 .primary:disabled { opacity: 0.5; }
+#golfBtn.golf-entry { font-family: Menlo, ui-monospace, monospace; color: #33ff33; border-color: #33ff33; background: #000; }
 .ghost {
   padding: 0.5rem 0.9rem;
   border: 1px solid rgba(255, 255, 255, 0.35);

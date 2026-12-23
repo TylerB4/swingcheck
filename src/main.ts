@@ -11,6 +11,7 @@ import { drawSetupLine, drawSkeleton } from "./ui/overlay";
 import { Replay } from "./ui/replay";
 import { renderHistory } from "./ui/history";
 import { restoreSettings, watchSettings } from "./ui/settings";
+import { lastModeWasGolf, openGolf } from "./golf/app";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -505,6 +506,8 @@ $("historyBack").addEventListener("click", () => {
   show("start");
 });
 $("deleteBtn").addEventListener("click", () => void deleteCurrent());
+$("golfBtn").addEventListener("click", () => void openGolf(() => show("start")));
+if (lastModeWasGolf()) void openGolf(() => show("start"));
 doneBtn.addEventListener("click", () => (replayMode === "result" ? nextShot() : void openHistory()));
 
 if (!wakeLock.supported) {
