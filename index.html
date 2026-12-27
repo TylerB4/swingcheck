@@ -3,21 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d1f14" />
+    <meta name="theme-color" content="#000000" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="SwingCheck" />
+    <meta name="apple-mobile-web-app-title" content="GreenScreen" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/icon-180.png" />
     <link rel="icon" href="./icons/icon-192.png" />
-    <title>SwingCheck</title>
+    <title>GreenScreen Golf</title>
   </head>
   <body>
     <!-- Start screen -->
     <section id="start" class="screen">
+      <button id="golfBtn" class="ghost golf-entry">&lt; GreenScreen Golf</button>
       <h1>SwingCheck</h1>
-      <p class="sub">Hands-free swing capture. Nothing leaves your phone.</p>
+      <p class="sub">Swing camera. Hands-free capture, nothing leaves your phone. Moving to the launch monitor later.</p>
       <div class="fields">
         <label class="field">
           Camera view
@@ -73,7 +74,6 @@
       <div id="sessionSummary" class="summary" hidden></div>
       <button id="startBtn" class="primary">Start Session</button>
       <button id="historyBtn" class="ghost">Saved swings</button>
-      <button id="golfBtn" class="ghost golf-entry">&gt; GreenScreen Golf (rounds)</button>
       <p id="startStatus" class="status"></p>
       <details class="guide">
         <summary>How it works</summary>

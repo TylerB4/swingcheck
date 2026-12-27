@@ -821,7 +821,7 @@ function fillTools(f: CourseForm): HTMLElement {
       h("textarea", { class: "t-input t-paste", rows: 8, placeholder: "HOLE 1 2 3 ...\nBLUE 385 412 ...\nPAR 4 4 3 ...\nHCP 7 15 3 ...", value: fill.pasteText, oninput: (e: Event) => (fill.pasteText = (e.target as HTMLTextAreaElement).value) }),
       row(btn("READ SCORECARD", applyPaste, { small: true })),
     ),
-    fill.status && h("div", { class: "t-msg" }, fill.status),
+    fill.status && h("div", { class: /^(FROM|PICK)/.test(fill.status) ? "t-confirm" : "t-msg" }, fill.status),
     !fill.status && dim("FIND ON MAP uses OpenStreetMap: pars and greens where volunteers have mapped the course. PASTE SCORECARD reads text copied from a photo."),
   );
 }
@@ -951,8 +951,8 @@ export async function openGolf(onClose: () => void) {
   if (!root) {
     root = h("section", { id: "golf", class: "screen", hidden: true });
     const header = h("header", { class: "t-top" },
-      h("button", { class: "t-btn small", onclick: () => { closeGolf(); onClose(); } }, "< SWINGCHECK"),
-      h("span", { class: "t-brand" }, "GREENSCREEN GOLF"));
+      h("span", { class: "t-brand main" }, "GREENSCREEN GOLF"),
+      h("button", { class: "t-btn small", onclick: () => { closeGolf(); onClose(); } }, "SWING CAMERA >"));
     main = h("main", { class: "t-main" });
     nav = h("nav", { class: "t-nav" });
     root.append(header, main, nav);
@@ -975,7 +975,7 @@ function closeGolf() {
   void wakeLock.disable();
 }
 
-/** Opens straight into golf if that's where the app was last used. */
+/** Golf is the home screen: it opens first unless the swing camera was in use last. */
 export function lastModeWasGolf() {
-  return localStorage.getItem(MODE_KEY) === "golf";
+  return localStorage.getItem(MODE_KEY) !== "swing";
 }

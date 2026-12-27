@@ -1,5 +1,5 @@
 // Offline support: precache the app shell + pose model, cache everything else on first fetch.
-const CACHE = "swingcheck-v4";
+const CACHE = "swingcheck-v5";
 const PRECACHE = [
   "./",
   "./index.html",
