@@ -5,8 +5,16 @@
  */
 
 export interface Course { id: number; name: string; created_at: string }
-export interface CourseTee { id: number; course_id: number; name: string; sort_order: number }
-export interface CourseHole { course_id: number; hole_number: number; par: number }
+export interface CourseTee {
+  id: number;
+  course_id: number;
+  name: string;
+  sort_order: number;
+  /** Course rating and slope, for the handicap estimate. */
+  rating?: number | null;
+  slope?: number | null;
+}
+export interface CourseHole { course_id: number; hole_number: number; par: number; stroke_index?: number | null }
 export interface TeeYardage { tee_id: number; hole_number: number; yardage: number }
 export interface GreenPoint { course_id: number; hole_number: number; latitude: number; longitude: number; created_at: string }
 export interface Club { id: number; name: string; avg_distance: number | null; sort_order: number }
@@ -249,10 +257,24 @@ export async function saveGreenPoint(courseId: number, hole: number, latitude: n
   await save();
 }
 
+/** Saves several greens at once (from a map lookup). Keeps greens you marked yourself unless overwrite is set. */
+export async function saveGreenPoints(courseId: number, points: { hole_number: number; latitude: number; longitude: number }[], overwrite: boolean) {
+  let changed = 0;
+  for (const p of points) {
+    const existing = getGreenPoint(courseId, p.hole_number);
+    if (existing && !overwrite) continue;
+    if (existing) Object.assign(existing, { latitude: p.latitude, longitude: p.longitude });
+    else data.greens.push({ course_id: courseId, hole_number: p.hole_number, latitude: p.latitude, longitude: p.longitude, created_at: now() });
+    changed++;
+  }
+  await save();
+  return changed;
+}
+
 export interface CourseInput {
   name: string;
-  holes: { hole_number: number; par: number }[];
-  tees: { name: string; yardages: { hole_number: number; yardage: number }[] }[];
+  holes: { hole_number: number; par: number; stroke_index: number | null }[];
+  tees: { name: string; rating: number | null; slope: number | null; yardages: { hole_number: number; yardage: number }[] }[];
 }
 
 export async function saveCourse(courseId: number | null, input: CourseInput): Promise<number> {
@@ -276,9 +298,9 @@ export async function saveCourse(courseId: number | null, input: CourseInput): P
   const keep = new Set<number>();
   input.tees.forEach((tee, index) => {
     let t = existing.find((e) => norm(e.name) === norm(tee.name) && !keep.has(e.id));
-    if (t) Object.assign(t, { name: tee.name, sort_order: index });
+    if (t) Object.assign(t, { name: tee.name, sort_order: index, rating: tee.rating, slope: tee.slope });
     else {
-      t = { id: newId(), course_id: cid, name: tee.name, sort_order: index };
+      t = { id: newId(), course_id: cid, name: tee.name, sort_order: index, rating: tee.rating, slope: tee.slope };
       data.tees.push(t);
     }
     keep.add(t.id);

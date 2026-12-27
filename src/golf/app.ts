@@ -6,6 +6,9 @@ import "./golf.css";
 import { WakeLock } from "../camera";
 import { exportBackup, exportCsv, readBackup, restoreBackup } from "./backup";
 import { bearingDegrees, distanceYards, getAveragedCoords, getCurrentCoords, type Coords, type GpsFailure } from "./gps";
+import { computeHandicap, courseHandicap } from "./handicap";
+import { findCoursesNear, loadCourseHoles, type OsmCourse } from "./osm";
+import { parseScorecard } from "./scorecard";
 import * as db from "./store";
 import type { Club, FairwayHit, GameType, GreenPoint, Round } from "./store";
 import { applyWindAdjustment, getCurrentWind, type WindAdjustment } from "./wind";
@@ -153,7 +156,9 @@ function viewStart(): HTMLElement {
       courses.length === 0
         ? dim("No courses yet. Add one in the COURSES tab.")
         : row(courses.map((c) => btn(c.name.toUpperCase(), pick(() => { start.courseId = c.id; start.startingHole = 1; }), { selected: start.courseId === c.id })))),
-    start.courseId != null && box("TEE", row(tees.map((t) => btn(t.name.toUpperCase(), pick(() => (start.teeId = t.id)), { selected: start.teeId === t.id })))),
+    start.courseId != null && box("TEE",
+      row(tees.map((t) => btn(t.name.toUpperCase(), pick(() => (start.teeId = t.id)), { selected: start.teeId === t.id }))),
+      startCourseHandicap(start.teeId, holes)),
     holes.length > 0 && box("STARTING HOLE", row(holes.map((hh) => btn(String(hh.hole_number), pick(() => (start.startingHole = hh.hole_number)), { selected: start.startingHole === hh.hole_number })))),
     box("GAME TYPE", row(
       btn("OWN BALL", pick(() => (start.gameType = "own_ball")), { selected: start.gameType === "own_ball" }),
@@ -169,6 +174,15 @@ function viewStart(): HTMLElement {
       render();
     }, { wide: true, disabled: start.courseId == null || start.teeId == null }),
   );
+}
+
+function startCourseHandicap(teeId: number | null, holes: { par: number }[]): Child {
+  const tee = teeId != null ? db.getTee(teeId) : null;
+  if (tee?.rating == null || tee?.slope == null || holes.length !== 18) return null;
+  const { index } = computeHandicap(db.getData());
+  if (index == null) return null;
+  const par = holes.reduce((t, x) => t + x.par, 0);
+  return dim(`COURSE HANDICAP: ${courseHandicap(index, tee.slope, tee.rating, par)} (INDEX ${index.toFixed(1)})`);
 }
 
 function backupNag(): Child {
@@ -535,8 +549,26 @@ function viewTrends(): HTMLElement {
             box("FAIRWAYS", big(pct(t.fairwayHits, t.fairwayTracked)), dim("HIT")),
             box("GIR", big(pct(t.girHits, t.girTracked)), dim("GREENS")),
           ),
+          gameFilter === "own_ball" && handicapBox(),
           box("RECENT ROUNDS", recent.map((r) => h("div", { class: "t-list-row static" }, h("span", null, r.course_name.toUpperCase()), dim(r.played_on)))),
         ],
+  );
+}
+
+function handicapBox(): HTMLElement {
+  const hc = computeHandicap(db.getData());
+  const n = hc.differentials.length;
+  return box("HANDICAP INDEX (ESTIMATE)",
+    hc.index != null
+      ? [big(hc.index.toFixed(1)), dim(`FROM ${n} ROUND${n === 1 ? "" : "S"} - LOWEST ${hc.usedIds.size} AVERAGED`)]
+      : dim(`NEEDS 3 FINISHED 18-HOLE ROUNDS ON TEES WITH A COURSE RATING AND SLOPE. HAVE ${n}.`),
+    hc.missingRating > 0 && dim(`${hc.missingRating} ROUND${hc.missingRating === 1 ? "" : "S"} LEFT OUT: ADD THE TEE'S RATING AND SLOPE IN COURSES.`),
+    n > 0 && h("table", { class: "t-table" },
+      h("thead", null, h("tr", null, ["DATE", "COURSE", "ADJ", "DIFF"].map((x) => h("th", null, x)))),
+      h("tbody", null, hc.differentials.map((d) => h("tr", { class: hc.usedIds.has(d.roundId) ? "t-used" : "" },
+        h("td", null, d.playedOn.slice(5)), h("td", { class: "club" }, d.courseName.toUpperCase()),
+        h("td", null, d.adjustedGross), h("td", null, (hc.usedIds.has(d.roundId) ? "*" : "") + d.differential.toFixed(1)))))),
+    dim("UNOFFICIAL. WORLD HANDICAP SYSTEM MATH: HOLES CAPPED AT NET DOUBLE BOGEY, NO PLAYING-CONDITIONS ADJUSTMENT. * = COUNTED."),
   );
 }
 
@@ -547,15 +579,21 @@ interface CourseForm {
   name: string;
   teesText: string;
   holeCountText: string;
-  holes: { par: string; yardages: Record<string, string> }[];
+  holes: { par: string; si: string; yardages: Record<string, string> }[];
+  teeInfo: Record<string, { rating: string; slope: string }>;
+  /** Greens found on the map, saved with the course. */
+  greens: { hole_number: number; latitude: number; longitude: number }[] | null;
 }
 let courseForm: CourseForm | null = null;
+/** Map lookup and paste state for the open course form. */
+const fill = { busy: false, status: "", courses: null as OsmCourse[] | null, pasteOpen: false, pasteText: "" };
 
-const blankHoles = (n: number) => Array.from({ length: n }, () => ({ par: "4", yardages: {} as Record<string, string> }));
+const blankHoles = (n: number) => Array.from({ length: n }, () => ({ par: "4", si: "", yardages: {} as Record<string, string> }));
 
 function openCourseForm(id: number | null) {
+  Object.assign(fill, { busy: false, status: "", courses: null, pasteOpen: false, pasteText: "" });
   if (id == null) {
-    courseForm = { id: null, name: "", teesText: "White", holeCountText: "18", holes: blankHoles(18) };
+    courseForm = { id: null, name: "", teesText: "White", holeCountText: "18", holes: blankHoles(18), teeInfo: {}, greens: null };
   } else {
     const course = db.getCourse(id);
     const tees = db.getCourseTees(id);
@@ -573,9 +611,11 @@ function openCourseForm(id: number | null) {
               const y = ys[i].find((yy) => yy.hole_number === hh.hole_number);
               if (y) yardages[t.name] = String(y.yardage);
             });
-            return { par: String(hh.par), yardages };
+            return { par: String(hh.par), si: hh.stroke_index != null ? String(hh.stroke_index) : "", yardages };
           })
         : blankHoles(18),
+      teeInfo: Object.fromEntries(tees.map((t) => [t.name, { rating: t.rating != null ? String(t.rating) : "", slope: t.slope != null ? String(t.slope) : "" }])),
+      greens: null,
     };
   }
   render();
@@ -603,10 +643,21 @@ function viewCourseForm(): HTMLElement {
   return h("div", { class: "t-page" },
     btn("< COURSES", () => { courseForm = null; render(); }, { small: true }),
     h("h2", { class: "t-head" }, f.id != null ? "EDIT COURSE" : "ADD COURSE"),
+    fillTools(f),
     label("COURSE NAME"),
     input({ value: f.name, autocapitalize: "characters", oninput: (e: Event) => (f.name = (e.target as HTMLInputElement).value) }),
     label("TEES (COMMA SEPARATED)"),
     input({ value: f.teesText, autocapitalize: "characters", oninput: (e: Event) => (f.teesText = (e.target as HTMLInputElement).value), onchange: () => render() }),
+    teeNames.length > 0 && h("table", { class: "t-table t-form-table" },
+      h("thead", null, h("tr", null, h("th", null, "TEE"), h("th", null, "RATING"), h("th", null, "SLOPE"))),
+      h("tbody", null, teeNames.map((t) => {
+        const info = (f.teeInfo[t] ??= { rating: "", slope: "" });
+        return h("tr", null,
+          h("td", null, t.toUpperCase()),
+          h("td", null, input({ class: "t-input cell wide", value: info.rating, inputmode: "decimal", placeholder: "72.1", oninput: (e: Event) => (info.rating = (e.target as HTMLInputElement).value) })),
+          h("td", null, input({ class: "t-input cell wide", value: info.slope, inputmode: "numeric", placeholder: "128", oninput: (e: Event) => (info.slope = (e.target as HTMLInputElement).value) })));
+      }))),
+    dim("Rating and slope are on the scorecard or the course's website. Only needed for the handicap estimate."),
     label("NUMBER OF HOLES"),
     input({
       value: f.holeCountText, inputmode: "numeric",
@@ -620,10 +671,11 @@ function viewCourseForm(): HTMLElement {
       },
     }),
     h("table", { class: "t-table t-form-table" },
-      h("thead", null, h("tr", null, h("th", null, "HOLE"), h("th", null, "PAR"), teeNames.map((t) => h("th", null, t.slice(0, 4).toUpperCase())))),
+      h("thead", null, h("tr", null, h("th", null, "HOLE"), h("th", null, "PAR"), h("th", null, "HCP"), teeNames.map((t) => h("th", null, t.slice(0, 4).toUpperCase())))),
       h("tbody", null, f.holes.map((hole, i) => h("tr", null,
         h("td", null, i + 1),
         h("td", null, input({ class: "t-input cell", value: hole.par, inputmode: "numeric", oninput: (e: Event) => (hole.par = (e.target as HTMLInputElement).value) })),
+        h("td", null, input({ class: "t-input cell", value: hole.si, inputmode: "numeric", oninput: (e: Event) => (hole.si = (e.target as HTMLInputElement).value) })),
         teeNames.map((t) => h("td", null, input({ class: "t-input cell wide", value: hole.yardages[t] ?? "", inputmode: "numeric", oninput: (e: Event) => (hole.yardages[t] = (e.target as HTMLInputElement).value) }))),
       ))),
     ),
@@ -633,11 +685,24 @@ function viewCourseForm(): HTMLElement {
         if (!name) return alert("Enter a course name.");
         if (teeNames.length === 0) return alert("Enter at least one tee.");
         try {
-          await db.saveCourse(f.id, {
+          const numOrNull = (v: string | undefined, parse: (x: string) => number) => {
+            const n = parse(v ?? "");
+            return Number.isFinite(n) && n > 0 ? n : null;
+          };
+          const cid = await db.saveCourse(f.id, {
             name,
-            holes: f.holes.map((x, i) => ({ hole_number: i + 1, par: parseInt(x.par, 10) || 0 })),
-            tees: teeNames.map((t) => ({ name: t, yardages: f.holes.map((x, i) => ({ hole_number: i + 1, yardage: parseInt(x.yardages[t], 10) || 0 })) })),
+            holes: f.holes.map((x, i) => ({ hole_number: i + 1, par: parseInt(x.par, 10) || 0, stroke_index: numOrNull(x.si, (v) => parseInt(v, 10)) })),
+            tees: teeNames.map((t) => ({
+              name: t,
+              rating: numOrNull(f.teeInfo[t]?.rating, parseFloat),
+              slope: numOrNull(f.teeInfo[t]?.slope, (v) => parseInt(v, 10)),
+              yardages: f.holes.map((x, i) => ({ hole_number: i + 1, yardage: parseInt(x.yardages[t], 10) || 0 })),
+            })),
           });
+          if (f.greens?.length) {
+            const added = await db.saveGreenPoints(cid, f.greens.filter((g) => g.hole_number <= f.holes.length), false);
+            if (added < f.greens.length) alert(`Saved ${added} greens from the map. Greens you had already marked were kept.`);
+          }
           courseForm = null;
           render();
         } catch (err) {
@@ -653,6 +718,111 @@ function viewCourseForm(): HTMLElement {
         render();
       }, { wide: true, danger: true }),
     ),
+  );
+}
+
+// ---------- Course fill: map lookup and scorecard paste ----------
+
+function fillTools(f: CourseForm): HTMLElement {
+  const setStatus = (msg: string) => { fill.status = msg; render(); };
+
+  const findOnMap = async () => {
+    fill.busy = true;
+    fill.courses = null;
+    setStatus("GETTING YOUR LOCATION...");
+    const c = await getCurrentCoords();
+    if (typeof c === "string") {
+      fill.busy = false;
+      return setStatus(failMessage(c));
+    }
+    setStatus("SEARCHING OPENSTREETMAP...");
+    try {
+      fill.courses = await findCoursesNear(c.latitude, c.longitude);
+      fill.status = fill.courses.length ? "PICK YOUR COURSE" : "NO GOLF COURSES MAPPED WITHIN 25 KM";
+    } catch (err) {
+      fill.status = (err instanceof Error ? err.message : String(err)).toUpperCase();
+    }
+    fill.busy = false;
+    render();
+  };
+
+  const pickCourse = async (oc: OsmCourse) => {
+    fill.busy = true;
+    setStatus(`LOADING ${oc.name.toUpperCase()}...`);
+    try {
+      const holes = await loadCourseHoles(oc.areaId);
+      fill.courses = null;
+      if (!f.name.trim() && oc.name !== "(unnamed course)") f.name = oc.name;
+      if (holes.length === 0) {
+        fill.status = "THIS COURSE'S HOLES AREN'T MAPPED. ENTER PARS BY HAND OR PASTE THE SCORECARD.";
+      } else {
+        const count = Math.max(...holes.map((x) => x.hole_number));
+        const n = count <= 9 ? 9 : 18;
+        if (f.holes.length !== n) {
+          f.holes = n < f.holes.length ? f.holes.slice(0, n) : [...f.holes, ...blankHoles(n - f.holes.length)];
+          f.holeCountText = String(n);
+        }
+        let pars = 0, sis = 0;
+        for (const x of holes) {
+          const row = f.holes[x.hole_number - 1];
+          if (!row) continue;
+          if (x.par != null) { row.par = String(x.par); pars++; }
+          if (x.stroke_index != null) { row.si = String(x.stroke_index); sis++; }
+        }
+        f.greens = holes.filter((x) => x.green).map((x) => ({ hole_number: x.hole_number, ...x.green! }));
+        fill.status = `FROM THE MAP: ${f.greens.length} GREENS, ${pars} PARS${sis ? `, ${sis} HANDICAPS` : ""}. CHECK THE PARS, ADD YARDAGES, THEN SAVE. GREENS ARE SAVED WITH THE COURSE.`;
+      }
+    } catch (err) {
+      fill.status = (err instanceof Error ? err.message : String(err)).toUpperCase();
+    }
+    fill.busy = false;
+    render();
+  };
+
+  const applyPaste = () => {
+    try {
+      const card = parseScorecard(fill.pasteText);
+      const n = card.par.length;
+      f.holes = Array.from({ length: n }, (_, i) => ({
+        par: String(card.par[i]),
+        si: card.strokeIndex ? String(card.strokeIndex[i]) : f.holes[i]?.si ?? "",
+        yardages: { ...(f.holes[i]?.yardages ?? {}) },
+      }));
+      f.holeCountText = String(n);
+      if (card.tees.length) {
+        f.teesText = card.tees.map((t) => t.name).join(", ");
+        for (const t of card.tees) {
+          t.yardages.forEach((y, i) => { if (f.holes[i]) f.holes[i].yardages[t.name] = String(y); });
+          f.teeInfo[t.name] = {
+            rating: t.rating != null ? String(t.rating) : f.teeInfo[t.name]?.rating ?? "",
+            slope: t.slope != null ? String(t.slope) : f.teeInfo[t.name]?.slope ?? "",
+          };
+        }
+      }
+      fill.pasteOpen = false;
+      fill.pasteText = "";
+      fill.status = `FROM THE SCORECARD: ${n} PARS${card.strokeIndex ? ", HANDICAPS" : ""}${card.tees.length ? `, TEES ${card.tees.map((t) => t.name.toUpperCase()).join(", ")}` : ", NO YARDAGE ROWS"}. CHECK EVERYTHING, THEN SAVE.`;
+    } catch (err) {
+      fill.status = (err instanceof Error ? err.message : String(err)).toUpperCase();
+    }
+    render();
+  };
+
+  return box("FILL IN AUTOMATICALLY",
+    row(
+      btn("FIND ON MAP", findOnMap, { small: true, disabled: fill.busy }),
+      btn(fill.pasteOpen ? "CLOSE PASTE" : "PASTE SCORECARD", () => { fill.pasteOpen = !fill.pasteOpen; render(); }, { small: true, disabled: fill.busy }),
+    ),
+    fill.courses && fill.courses.length > 0 && h("div", null, fill.courses.slice(0, 12).map((oc) =>
+      h("button", { class: "t-list-row", disabled: fill.busy, onclick: () => void pickCourse(oc) },
+        h("span", null, oc.name.toUpperCase()), dim(`${oc.miles.toFixed(1)} MI`)))),
+    fill.pasteOpen && h("div", null,
+      dim("In Photos, open a picture of the scorecard, press and hold on the text, Select All, Copy, then paste here."),
+      h("textarea", { class: "t-input t-paste", rows: 8, placeholder: "HOLE 1 2 3 ...\nBLUE 385 412 ...\nPAR 4 4 3 ...\nHCP 7 15 3 ...", value: fill.pasteText, oninput: (e: Event) => (fill.pasteText = (e.target as HTMLTextAreaElement).value) }),
+      row(btn("READ SCORECARD", applyPaste, { small: true })),
+    ),
+    fill.status && h("div", { class: "t-msg" }, fill.status),
+    !fill.status && dim("FIND ON MAP uses OpenStreetMap: pars and greens where volunteers have mapped the course. PASTE SCORECARD reads text copied from a photo."),
   );
 }
 

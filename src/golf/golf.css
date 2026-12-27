@@ -141,3 +141,5 @@
 #golf .t-input::placeholder { color: var(--t-muted); }
 #golf .t-input.cell { width: 3.2em; padding: 4px; }
 #golf .t-input.cell.wide { width: 4.2em; }
+#golf .t-paste { width: 100%; box-sizing: border-box; min-height: 8em; resize: vertical; font-family: inherit; margin: 6px 0; }
+#golf .t-table tr.t-used td { color: var(--t-fg, inherit); font-weight: bold; }
