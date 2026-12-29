@@ -148,6 +148,7 @@ function numbersHtml(): string {
   const big = (label: string, v: string) => `<div class="big"><b>${v}</b><span>${label}</span></div>`;
   const small = (label: string, v: string) => `<div class="small"><b>${v}</b><span>${label}</span></div>`;
   return `
+    <div class="flight ${flightName(s) === "STRAIGHT" ? "ok" : ""}">${flightName(s)}</div>
     <div class="bigs">
       ${big("CARRY YD", n0(s.carry))}
       ${big("TOTAL YD", n0(s.total))}
@@ -173,6 +174,14 @@ function shape(s: Shot): string {
   const c = s.curve;
   const bend = c > 12 ? "slices right" : c > 4 ? "fades right" : c < -12 ? "hooks left" : c < -4 ? "draws left" : "flies straight";
   return `${s.club} · ${start}, ${bend}.`;
+}
+
+// The nine ball flights, as one big word: PULL SLICE, STRAIGHT, PUSH DRAW...
+function flightName(s: Shot): string {
+  const start = s.side < -2 ? "PULL" : s.side > 2 ? "PUSH" : "";
+  const c = s.curve;
+  const bend = c > 12 ? "SLICE" : c > 4 ? "FADE" : c < -12 ? "HOOK" : c < -4 ? "DRAW" : "";
+  return [start, bend].filter(Boolean).join(" ") || "STRAIGHT";
 }
 
 function lastShot(): Shot | null {

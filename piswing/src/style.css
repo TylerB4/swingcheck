@@ -50,6 +50,8 @@ label { display: block; color: var(--dim); }
 .clubs { display: flex; flex-wrap: wrap; gap: 4px; }
 .clubs button { padding: 6px 8px; font-size: 12px; }
 #numbers { display: flex; flex-direction: column; gap: 6px; }
+.flight { border: 1px solid var(--fg); text-align: center; font-size: 30px; font-weight: bold; letter-spacing: 3px; padding: 8px; text-shadow: 0 0 8px rgba(51,255,51,.45); }
+.flight.ok { background: var(--fg); color: var(--bg); text-shadow: none; }
 .bigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .big, .small { border: 1px solid var(--muted); padding: 8px; display: flex; flex-direction: column; align-items: center; }
 .big b { font-size: 34px; line-height: 1.1; text-shadow: 0 0 8px rgba(51,255,51,.45); }
