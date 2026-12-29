@@ -1,0 +1,81 @@
+/* PiSwing: same green-phosphor terminal look as GreenScreen Golf. */
+:root {
+  --bg: #000;
+  --fg: #33ff33;
+  --dim: #1c8f1c;
+  --muted: #0e5e0e;
+  --bright: #aaffaa;
+  --danger: #ff5533;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body, button, input { font: 14px/1.35 Menlo, ui-monospace, "SF Mono", Consolas, monospace; }
+#app { display: flex; flex-direction: column; height: 100dvh; }
+
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  border-bottom: 1px solid var(--muted);
+}
+.brand { font-weight: bold; font-size: 16px; letter-spacing: 3px; text-shadow: 0 0 6px rgba(51,255,51,.5); }
+.pill { border: 1px solid var(--muted); color: var(--dim); padding: 2px 8px; font-size: 11px; letter-spacing: 1px; }
+.pill.live { border-color: var(--fg); color: var(--bg); background: var(--fg); }
+.pill.demo { border-color: var(--dim); color: var(--fg); }
+
+.main { flex: 1; overflow-y: auto; min-height: 0; }
+.nav { display: flex; border-top: 1px solid var(--muted); padding-bottom: env(safe-area-inset-bottom); }
+.nav button { flex: 1; background: none; border: 0; color: var(--dim); padding: 12px 4px; letter-spacing: 1px; cursor: pointer; }
+.nav button.on { background: none; border: 0; color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+
+button {
+  background: var(--bg); color: var(--fg); border: 1px solid var(--muted);
+  padding: 8px 12px; letter-spacing: 1px; cursor: pointer; border-radius: 0;
+}
+button:hover { border-color: var(--dim); }
+button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: bold; }
+button.on { border-color: var(--fg); color: var(--bg); background: var(--fg); }
+input {
+  background: var(--bg); color: var(--fg); border: 1px solid var(--muted); border-radius: 0;
+  padding: 8px; width: 100%; margin-top: 4px;
+}
+input:focus { outline: 1px solid var(--fg); }
+label { display: block; color: var(--dim); }
+
+/* Range: tracer left, numbers right; stacked on narrow screens. */
+.range { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); gap: 12px; padding: 12px; height: 100%; }
+.tracer { display: grid; grid-template-rows: 2.2fr 1fr; gap: 8px; min-height: 0; }
+.tracer canvas { width: 100%; height: 100%; border: 1px solid var(--muted); display: block; min-height: 0; }
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.clubs { display: flex; flex-wrap: wrap; gap: 4px; }
+.clubs button { padding: 6px 8px; font-size: 12px; }
+#numbers { display: flex; flex-direction: column; gap: 6px; }
+.bigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.big, .small { border: 1px solid var(--muted); padding: 8px; display: flex; flex-direction: column; align-items: center; }
+.big b { font-size: 34px; line-height: 1.1; text-shadow: 0 0 8px rgba(51,255,51,.45); }
+.big span, .small span { color: var(--dim); font-size: 10px; letter-spacing: 1px; }
+.smalls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.small b { font-size: 18px; }
+.shape { color: var(--bright); margin: 0; }
+.hint { color: var(--dim); margin: 0; }
+#hit { padding: 14px; font-size: 16px; }
+
+@media (max-width: 760px) {
+  .range { grid-template-columns: 1fr; height: auto; }
+  .tracer { height: 48vh; }
+  .big b { font-size: 28px; }
+}
+
+/* Pages */
+.page { display: flex; flex-direction: column; gap: 10px; padding: 12px; max-width: 44rem; margin: 0 auto; }
+.page p { margin: 0; }
+h2 { font-size: 13px; letter-spacing: 2px; color: var(--dim); margin: 8px 0 0; font-weight: normal; border-bottom: 1px solid var(--muted); padding-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { color: var(--dim); font-weight: normal; text-align: right; font-size: 11px; padding: 4px; }
+td { text-align: right; padding: 5px 4px; border-top: 1px solid #062b06; }
+th:first-child, td:first-child { text-align: left; }
+.shots tr { cursor: pointer; }
+.shots tr:hover td { background: #031a03; }
+button.x { padding: 0 6px; border: 0; color: var(--dim); }
+button.x:hover { color: var(--danger); }
+.row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
