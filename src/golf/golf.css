@@ -144,3 +144,25 @@
 #golf .t-input.cell.wide { width: 4.2em; }
 #golf .t-paste { width: 100%; box-sizing: border-box; min-height: 8em; resize: vertical; font-family: inherit; margin: 6px 0; }
 #golf .t-table tr.t-used td { color: var(--t-fg, inherit); font-weight: bold; }
+
+/* MAP GREENS: full-screen aerial photo with a center cross. */
+#golf .t-map { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--t-bg); }
+#golf .t-map-top { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 6px; }
+#golf .t-map-search { display: flex; gap: 6px; padding: 0 12px 8px; }
+#golf .t-map-search .t-input { flex: 1; font-size: 16px; }
+#golf .t-map-box { flex: 1; position: relative; border-top: 1px solid var(--t-muted); border-bottom: 1px solid var(--t-muted); background: #021002; }
+#golf .t-cross { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; z-index: 500; pointer-events: none; }
+#golf .t-cross::before, #golf .t-cross::after { content: ""; position: absolute; background: #ff3; box-shadow: 0 0 2px #000, 0 0 4px #000; }
+#golf .t-cross::before { left: 21px; top: 0; width: 2px; height: 44px; }
+#golf .t-cross::after { top: 21px; left: 0; height: 2px; width: 44px; }
+#golf .t-map-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
+#golf .t-map-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#golf .t-map-hole { font-size: 20px; font-weight: bold; letter-spacing: 2px; }
+#golf .t-map-set { width: 100%; padding: 14px; background: var(--t-fg); color: var(--t-bg); font-weight: bold; }
+#golf .t-map-msg { font-size: 12px; }
+#golf .t-pin { display: flex; align-items: center; justify-content: center; border: 2px solid var(--t-fg); background: rgba(0,0,0,.75); color: var(--t-fg); border-radius: 50%; font-size: 12px; font-weight: bold; }
+#golf .t-pin.on { background: var(--t-fg); color: #000; border-color: #000; }
+#golf .leaflet-container { background: #021002; font-family: inherit; }
+#golf .leaflet-control-attribution { background: rgba(0,0,0,.6); color: var(--t-dim); font-size: 9px; }
+#golf .leaflet-control-attribution a { color: var(--t-dim); }
+#golf .leaflet-bar a { background: #000; color: var(--t-fg); border-color: var(--t-muted); }

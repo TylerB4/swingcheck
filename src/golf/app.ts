@@ -586,12 +586,12 @@ interface CourseForm {
 }
 let courseForm: CourseForm | null = null;
 /** Map lookup and paste state for the open course form. */
-const fill = { busy: false, status: "", courses: null as OsmCourse[] | null, pasteOpen: false, pasteText: "" };
+const fill = { busy: false, status: "", courses: null as OsmCourse[] | null, pasteOpen: false, pasteText: "", center: null as { latitude: number; longitude: number } | null };
 
 const blankHoles = (n: number) => Array.from({ length: n }, () => ({ par: "4", si: "", yardages: {} as Record<string, string> }));
 
 function openCourseForm(id: number | null) {
-  Object.assign(fill, { busy: false, status: "", courses: null, pasteOpen: false, pasteText: "" });
+  Object.assign(fill, { busy: false, status: "", courses: null, pasteOpen: false, pasteText: "", center: null });
   if (id == null) {
     courseForm = { id: null, name: "", teesText: "White", holeCountText: "18", holes: blankHoles(18), teeInfo: {}, greens: null };
   } else {
@@ -752,6 +752,7 @@ function fillTools(f: CourseForm): HTMLElement {
     try {
       const holes = await loadCourseHoles(oc.areaId);
       fill.courses = null;
+      fill.center = { latitude: oc.lat, longitude: oc.lon };
       if (!f.name.trim() && oc.name !== "(unnamed course)") f.name = oc.name;
       if (holes.length === 0) {
         fill.status = "THIS COURSE'S HOLES AREN'T MAPPED. ENTER PARS BY HAND OR PASTE THE SCORECARD.";
@@ -813,6 +814,7 @@ function fillTools(f: CourseForm): HTMLElement {
       btn("FIND ON MAP", findOnMap, { small: true, disabled: fill.busy }),
       btn(fill.pasteOpen ? "CLOSE PASTE" : "PASTE SCORECARD", () => { fill.pasteOpen = !fill.pasteOpen; render(); }, { small: true, disabled: fill.busy }),
     ),
+    row(btn("MAP GREENS (AERIAL PHOTO)", () => void openMapGreens(f), { small: true, disabled: fill.busy })),
     fill.courses && fill.courses.length > 0 && h("div", null, fill.courses.slice(0, 12).map((oc) =>
       h("button", { class: "t-list-row", disabled: fill.busy, onclick: () => void pickCourse(oc) },
         h("span", null, oc.name.toUpperCase()), dim(`${oc.miles.toFixed(1)} MI`)))),
@@ -824,6 +826,35 @@ function fillTools(f: CourseForm): HTMLElement {
     fill.status && h("div", { class: /^(FROM|PICK)/.test(fill.status) ? "t-confirm" : "t-msg" }, fill.status),
     !fill.status && dim("FIND ON MAP uses OpenStreetMap: pars and greens where volunteers have mapped the course. PASTE SCORECARD reads text copied from a photo."),
   );
+}
+
+/** Mark greens on an aerial photo. Saved courses store each green right away; a new course keeps them until SAVE. */
+async function openMapGreens(f: CourseForm) {
+  const { openGreenMap } = await import("./greenmap");
+  const holes = f.holes.length;
+  const saved = f.id != null
+    ? Array.from({ length: holes }, (_, i) => db.getGreenPoint(f.id!, i + 1)).filter((g): g is GreenPoint => g != null)
+    : [];
+  const pending = f.greens ?? [];
+  const greens = [...saved.map((g) => ({ hole_number: g.hole_number, latitude: g.latitude, longitude: g.longitude })),
+    ...pending.filter((p) => !saved.some((g) => g.hole_number === p.hole_number))];
+  openGreenMap(root, {
+    title: f.name.trim() || "New course",
+    holes,
+    greens,
+    center: fill.center,
+    onSet: async (g) => {
+      if (f.id != null) {
+        await db.saveGreenPoint(f.id, g.hole_number, g.latitude, g.longitude);
+      } else {
+        f.greens = [...(f.greens ?? []).filter((x) => x.hole_number !== g.hole_number), g];
+      }
+    },
+    onClose: () => {
+      if (f.id == null && f.greens?.length) fill.status = `FROM THE MAP: ${f.greens.length} GREEN${f.greens.length === 1 ? "" : "S"} MARKED. ${f.greens.length === 1 ? "IT'S" : "THEY'RE"} SAVED WITH THE COURSE.`;
+      render();
+    },
+  });
 }
 
 // ---------- Bag ----------
