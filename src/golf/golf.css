@@ -166,3 +166,6 @@
 #golf .leaflet-control-attribution { background: rgba(0,0,0,.6); color: var(--t-dim); font-size: 9px; }
 #golf .leaflet-control-attribution a { color: var(--t-dim); }
 #golf .leaflet-bar a { background: #000; color: var(--t-fg); border-color: var(--t-muted); }
+#golf .leaflet-control-layers { background: #000; color: var(--t-fg); border: 1px solid var(--t-muted); border-radius: 0; }
+#golf .leaflet-control-layers-expanded { padding: 6px 10px; font-size: 13px; }
+#golf .leaflet-control-layers label { margin: 4px 0; }

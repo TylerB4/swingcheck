@@ -1,7 +1,8 @@
 // MAP GREENS: mark each hole's green on an aerial photo instead of walking to it.
-// Imagery: USDA/USGS National Map orthoimagery (US public domain, free, no key).
-// Cached tiles go to zoom 16; closer than that we ask the service's export
-// endpoint for each tile, which serves the full-resolution (~0.6-1 m) photo.
+// Imagery: Esri World Imagery by default (sharp, often ~10-30 cm in US metros;
+// free with attribution, no key). Backup: USDA/USGS National Map orthoimagery
+// (public domain, ~0.6-1 m). Its cached tiles stop at zoom 16, so closer than
+// that we ask its export endpoint for each tile.
 
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -78,11 +79,20 @@ export function openGreenMap(root: HTMLElement, o: GreenMapOptions) {
   wrap.append(top, search, box, bar);
   root.append(wrap);
 
-  const map = L.map(box, { zoomControl: true, attributionControl: true, maxZoom: 19 });
-  new (UsgsLayer as unknown as new (u: string, o: L.TileLayerOptions) => L.TileLayer)("", {
-    maxZoom: 19,
+  const map = L.map(box, { zoomControl: true, attributionControl: true, maxZoom: 21 });
+  const esri = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxNativeZoom: 20, maxZoom: 21, attribution: "Esri, Maxar, Earthstar Geographics" },
+  );
+  const usgs = new (UsgsLayer as unknown as new (u: string, o: L.TileLayerOptions) => L.TileLayer)("", {
+    maxNativeZoom: 19,
+    maxZoom: 21,
     attribution: "USDA, USGS The National Map",
-  }).addTo(map);
+  });
+  const photoKey = "gsg-map-photo";
+  (localStorage.getItem(photoKey) === "usgs" ? usgs : esri).addTo(map);
+  L.control.layers({ "SHARP PHOTO": esri, "USGS PHOTO": usgs }, undefined, { position: "topright" }).addTo(map);
+  map.on("baselayerchange", (e: L.LayersControlEvent) => localStorage.setItem(photoKey, e.layer === usgs ? "usgs" : "esri"));
 
   const markers = new Map<number, L.Marker>();
   const icon = (n: number, current: boolean) =>
